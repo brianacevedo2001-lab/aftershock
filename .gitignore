@@ -34,3 +34,6 @@ Thumbs.db
 
 # Local Firebase config (copy from src/firebase-config.example.js)
 src/firebase-config.js
+
+# Android Firebase config (download from Firebase console)
+android/app/google-services.json

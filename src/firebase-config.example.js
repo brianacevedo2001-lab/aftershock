@@ -10,5 +10,5 @@ export const firebaseConfig = {
   measurementId: "YOUR_MEASUREMENT_ID",
 };
 
-// reCAPTCHA v3 site key for App Check (public). TODO: fill in.
+// reCAPTCHA Enterprise (Fraud Defense) site key for App Check (public). TODO: fill in.
 export const RECAPTCHA_SITE_KEY = "TODO_SITE_KEY";

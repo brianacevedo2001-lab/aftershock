@@ -3,7 +3,7 @@
 
 import { initializeApp } from "firebase/app";
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, Schema } from "firebase/ai";
-import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { firebaseConfig, RECAPTCHA_SITE_KEY } from "../firebase-config.js";
 
 const app = initializeApp(firebaseConfig);
@@ -11,7 +11,7 @@ const app = initializeApp(firebaseConfig);
 // App Check es obligatorio para Firebase AI Logic (en desarrollo: debug token)
 if (location.hostname === "localhost") self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
 initializeAppCheck(app, {
-  provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),
+  provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),
   isTokenAutoRefreshEnabled: true,
 });
 
