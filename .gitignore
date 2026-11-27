@@ -1,0 +1,36 @@
+# Internal notes and screenshots (not part of the product)
+AFTERSHOCK_CONTEXT.md
+pantallazo-*.png
+
+# Secrets
+.env
+.env.*
+*.keystore
+*.jks
+service-account*.json
+
+# Node / web
+node_modules/
+dist/
+.firebase/
+*.log
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/captures/
+android/.kotlin/
+*.apk
+*.aab
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local Firebase config (copy from src/firebase-config.example.js)
+src/firebase-config.js
