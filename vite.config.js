@@ -1,7 +1,13 @@
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { resolve } from "node:path";
 
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      input: { main: resolve(import.meta.dirname, "index.html"), command: resolve(import.meta.dirname, "command.html") },
+    },
+  },
   plugins: [
     VitePWA({
       registerType: "autoUpdate",
@@ -25,6 +31,8 @@ export default defineConfig({
         // The whole app shell is cached so it opens with no network at all.
         globPatterns: ["**/*.{js,css,html,svg,png}"],
         navigateFallback: "/index.html",
+        // The command center is online-only (live map): never served by the citizen app fallback.
+        navigateFallbackDenylist: [/^\/command/],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),

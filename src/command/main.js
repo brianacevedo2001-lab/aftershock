@@ -1,0 +1,319 @@
+import "../styles.css";
+import "./command.css";
+import "leaflet/dist/leaflet.css";
+import L from "leaflet";
+import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from "firebase/auth";
+import { collection, doc, getDoc, onSnapshot, orderBy, query, limit, writeBatch, serverTimestamp } from "firebase/firestore";
+import { getGenerativeModel, InferenceMode } from "firebase/ai";
+import { auth, db, ai } from "../firebase.js";
+import { CLOUD_MODEL } from "../ai/triage.js";
+import { instructionsFor } from "../ai/protocols.js";
+import { clusterReports, effectiveTriage } from "./clusters.js";
+import { STR, STATUS_FLOW } from "./strings.js";
+import { createPager } from "../ui/pager.js";
+import { createSorter } from "../ui/sorter.js";
+import { dropdown } from "../ui/dropdown.js";
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const SEV_COLOR = { RED: "#e5383b", ORANGE: "#f77f00", YELLOW: "#f6c90e", GREEN: "#2db55d" };
+
+// ---------- language ----------
+let lang = (() => { try { const s = localStorage.getItem("aftershock.lang"); if (s === "en" || s === "es") return s; } catch {} return navigator.language?.startsWith("es") ? "es" : "en"; })();
+const t = (k) => STR[lang][k] ?? STR.en[k];
+
+function paintStatic() {
+  document.documentElement.lang = lang;
+  $("#lang").textContent = lang === "es" ? "EN" : "ES";
+  $("#signout").textContent = t("signout");
+  $("#login-title").textContent = t("login_title");
+  $("#login-sub").textContent = t("login_sub");
+  $("#l-email").textContent = t("email");
+  $("#l-pass").textContent = t("password");
+  $("#login-btn").textContent = t("login");
+  $("#brief-title").textContent = t("brief_title");
+  $("#brief-btn").textContent = t("brief_btn");
+  if (!$("#brief").dataset.filled) $("#brief").innerHTML = `<p class="muted">${t("brief_empty")}</p>`;
+  $("#cases-title").textContent = t("cases_title");
+  $("#f-q").placeholder = t("search");
+  $("#f-q").title = t("search_title");
+  for (const [id, key] of [["fl-sev", "f_sev"], ["fl-status", "f_status"], ["fl-type", "f_type"], ["fl-dates", "f_dates"], ["fl-from", "f_from"], ["fl-to", "f_to"], ["f-clear", "clear"]]) $("#" + id).textContent = t(key);
+  for (const k of ["view", "sev", "code", "type", "count", "people", "status", "source", "latest"]) {
+    const th = $("#th-" + k);
+    (th.querySelector(".sort-btn") ?? th).textContent = t("th_" + k);
+  }
+  fillSelect("#f-sev", Object.entries(t("sev")));
+  fillSelect("#f-status", STATUS_FLOW.map((s) => [s, t("status")[s]]));
+  fillSelect("#f-type", Object.entries(t("type")));
+  sorter?.retitle();
+}
+function fillSelect(sel, pairs) {
+  const el = $(sel), v = el.value;
+  el.innerHTML = `<option value="">${t("all")}</option>` + pairs.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
+  el.value = v;
+}
+$("#lang").addEventListener("click", () => {
+  lang = lang === "es" ? "en" : "es";
+  try { localStorage.setItem("aftershock.lang", lang); } catch {}
+  paintStatic();
+  render();
+});
+
+// ---------- auth ----------
+let unsubscribe = null;
+onAuthStateChanged(auth, async (user) => {
+  unsubscribe?.();
+  unsubscribe = null;
+  // Citizens on this browser are anonymous: they never see the dashboard.
+  if (!user || user.isAnonymous) return showLogin();
+  try {
+    const ok = (await getDoc(doc(db, "responders", user.uid))).exists();
+    if (!ok) return showLogin(t("not_authorized")(user.uid));
+  } catch {
+    return showLogin(t("not_authorized")(user.uid));
+  }
+  showDash();
+});
+
+function showLogin(msg) {
+  $("#login").hidden = false;
+  $("#dash").hidden = true;
+  $("#signout").hidden = !auth.currentUser || auth.currentUser.isAnonymous;
+  $("#live").textContent = "";
+  $("#login-err").hidden = !msg;
+  $("#login-err").textContent = msg ?? "";
+}
+$("#login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    await signInWithEmailAndPassword(auth, f.get("email"), f.get("password"));
+  } catch {
+    showLogin(t("bad_login"));
+  }
+});
+$("#signout").addEventListener("click", () => signOut(auth));
+
+// ---------- live data ----------
+let reports = [];
+let clusters = [];
+function showDash() {
+  $("#login").hidden = true;
+  $("#dash").hidden = false;
+  $("#signout").hidden = false;
+  $("#live").textContent = t("connecting");
+  initMap();
+  const q = query(collection(db, "reports"), orderBy("received_at", "desc"), limit(1000));
+  unsubscribe = onSnapshot(q, (snap) => {
+    reports = snap.docs.map((d) => d.data());
+    clusters = clusterReports(reports);
+    $("#live").className = "pill ok";
+    render();
+  }, (err) => {
+    console.error(err);
+    $("#live").className = "pill off";
+    $("#live").textContent = err.code ?? "error";
+  });
+}
+
+const statusOf = (c) => c.lead.status ?? "new";
+const sourceOf = (c) => c.lead.processed_by;
+const peopleOf = (c) => Math.max(...c.reports.map((r) => effectiveTriage(r).people_affected || 0));
+
+// ---------- stats ----------
+function renderStats() {
+  const open = clusters.filter((c) => statusOf(c) !== "resolved");
+  const bySev = Object.fromEntries(["RED", "ORANGE", "YELLOW", "GREEN"].map((s) => [s, open.filter((c) => c.severity === s).length]));
+  const src = { on_device: 0, in_cloud: 0, local_rules: 0 };
+  reports.forEach((r) => { if (r.processed_by in src) src[r.processed_by]++; });
+  const people = open.reduce((s, c) => s + peopleOf(c), 0);
+  $("#stats").innerHTML = `
+    <div class="stat"><span class="stat-n">${open.length}</span><span class="stat-l">${t("stat_cases")}</span>
+      <span class="sev-mini">${Object.entries(bySev).map(([s, n]) => `<i style="--c:${SEV_COLOR[s]}" title="${t("sev")[s]}">${n}</i>`).join("")}</span></div>
+    <div class="stat"><span class="stat-n">${reports.length}</span><span class="stat-l">${t("stat_reports")}</span></div>
+    <div class="stat"><span class="stat-n">${people}</span><span class="stat-l">${t("stat_people")}</span></div>
+    <div class="stat"><span class="stat-n">${reports.length - clusters.length}</span><span class="stat-l">${t("stat_dupes")}</span></div>
+    <div class="stat wide"><span class="stat-l">${t("stat_ai")}</span>
+      <span class="src-bars">${Object.entries(src).map(([k, n]) => `<span class="src-${k}">${t("src")[k]}: <b>${n}</b></span>`).join("")}</span></div>`;
+  $("#live").textContent = t("live")(reports.length);
+}
+
+// ---------- map ----------
+let map, layer, fitted = false;
+function initMap() {
+  if (map) return;
+  map = L.map("map", { zoomControl: true }).setView([4.8133, -75.6961], 13); // Pereira
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+  layer = L.layerGroup().addTo(map);
+}
+function renderMap(list) {
+  if (!map) return;
+  layer.clearLayers();
+  const pts = [];
+  for (const c of list) {
+    if (!c.center) continue;
+    pts.push([c.center.lat, c.center.lng]);
+    L.circleMarker([c.center.lat, c.center.lng], {
+      radius: 8 + Math.min(c.count, 10) * 2, color: "#fff", weight: 2, fillColor: SEV_COLOR[c.severity], fillOpacity: statusOf(c) === "resolved" ? 0.3 : 0.9,
+    }).bindTooltip(`${c.lead.emergency_code} · ${c.count}`).on("click", () => openDetail(c.id)).addTo(layer);
+  }
+  if (!fitted && pts.length) { map.fitBounds(pts, { padding: [30, 30], maxZoom: 16 }); fitted = true; }
+}
+
+// ---------- filters ----------
+const F = { q: $("#f-q"), sev: $("#f-sev"), status: $("#f-status"), type: $("#f-type"), from: $("#f-from"), to: $("#f-to") };
+dropdown($("#f-dates"));
+function filtersActive() { return Object.values(F).some((el) => el.value); }
+function applyFilters(list) {
+  const q = F.q.value.trim().toLowerCase();
+  return list.filter((c) => {
+    if (F.sev.value && c.severity !== F.sev.value) return false;
+    if (F.status.value && statusOf(c) !== F.status.value) return false;
+    if (F.type.value && effectiveTriage(c.lead).primary_incident !== F.type.value) return false;
+    const day = c.latest.slice(0, 10);
+    if (F.from.value && day < F.from.value) return false;
+    if (F.to.value && day > F.to.value) return false;
+    if (q) {
+      const hay = c.reports.map((r) => [r.emergency_code, r.report_id, r.original_text, r.reporter?.name, effectiveTriage(r).summary_en].join(" ")).join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+for (const el of Object.values(F)) el.addEventListener("input", () => { pager.reset(); render(); });
+$("#f-clear").addEventListener("click", () => { Object.values(F).forEach((el) => (el.value = "")); pager.reset(); render(); });
+
+// ---------- table ----------
+const table = $("#cases");
+const pager = createPager(table, { key: "cases", lang: () => lang, noun: () => t("noun"), onChange: () => render() });
+const sorter = createSorter(table, {
+  title: (l) => t("sort_by")(l),
+  onChange: () => { pager.reset(); render(); },
+  value: (c, key) => ({
+    priority: c.priority, code: c.lead.emergency_code, type: t("type")[effectiveTriage(c.lead).primary_incident], count: c.count,
+    people: peopleOf(c), status: STATUS_FLOW.indexOf(statusOf(c)), source: t("src")[sourceOf(c)], latest: c.latest,
+  })[key],
+});
+
+function render() {
+  if ($("#dash").hidden) return;
+  renderStats();
+  const filtered = applyFilters(clusters);
+  $("#f-clear").hidden = !filtersActive();
+  $("#fl-dates").classList.toggle("on", Boolean(F.from.value || F.to.value));
+  renderMap(filtered);
+  const page = pager.slice(sorter.apply(filtered));
+  const fmtTime = (iso) => iso.replace("T", " ").slice(5, 16);
+  $("#cases-body").innerHTML = page.length
+    ? page.map((c) => {
+      const tri = effectiveTriage(c.lead);
+      const st = statusOf(c);
+      return `<tr class="sev-row-${c.severity}">
+        <td><button class="btn small" data-open="${esc(c.id)}">${t("view")}</button></td>
+        <td><span class="sev-dot" style="--c:${SEV_COLOR[c.severity]}"></span>${t("sev")[c.severity]}</td>
+        <td class="mono">${esc(c.lead.emergency_code)}</td>
+        <td>${t("type")[tri.primary_incident]}</td>
+        <td class="num">${c.count}</td>
+        <td class="num">${peopleOf(c)}</td>
+        <td><span class="st st-${st}">${t("status")[st]}</span></td>
+        <td><span class="src-tag src-${sourceOf(c)}">${t("src")[sourceOf(c)]}</span>${c.lead.cloud_triage ? " ☁" : ""}</td>
+        <td class="mono">${fmtTime(c.latest)}</td>
+      </tr>`;
+    }).join("")
+    : `<tr><td colspan="9" class="empty">${clusters.length ? t("none") : t("no_data")}</td></tr>`;
+  if (openId) renderDetail();
+}
+$("#cases-body").addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) openDetail(b.dataset.open); });
+
+// ---------- detail ----------
+let openId = null;
+function openDetail(id) { openId = id; renderDetail(); if (!$("#detail").open) $("#detail").showModal(); }
+$("#detail").addEventListener("close", () => (openId = null));
+
+function renderDetail() {
+  const c = clusters.find((x) => x.id === openId || x.reports.some((r) => r.report_id === openId));
+  if (!c) return;
+  openId = c.id;
+  const st = statusOf(c);
+  $("#detail-body").innerHTML = `
+    <header class="sev sev-${c.severity} detail-head">
+      <p class="sev-label">${t("sev")[c.severity]} · ${t("type")[effectiveTriage(c.lead).primary_incident]}</p>
+      <p class="code">${esc(c.lead.emergency_code)}</p>
+    </header>
+    <div class="detail-actions">
+      <span>${t("d_set_status")}:</span>
+      ${STATUS_FLOW.map((s) => `<button class="btn small ${s === st ? "primary" : ""}" data-status="${s}" ${s === st ? 'aria-pressed="true"' : ""}>${t("status")[s]}</button>`).join("")}
+      <span id="d-msg" class="muted small" role="status"></span>
+    </div>
+    <h3>${t("d_reports")} (${c.count})</h3>
+    ${c.reports.map((r) => {
+      const tri = effectiveTriage(r);
+      const loc = r.location?.lat != null
+        ? `${r.location.lat}, ${r.location.lng} (±${r.location.accuracy_m} m) · <a href="https://www.google.com/maps?q=${r.location.lat},${r.location.lng}" target="_blank" rel="noopener">${t("d_open_map")}</a>`
+        : t("d_no_gps");
+      return `<article class="rep">
+        <p class="rep-head"><span class="mono">${esc(r.emergency_code)}</span> · <span class="mono muted">${esc(r.report_id)}</span> · ${esc(r.timestamp.replace("T", " ").slice(0, 16))}
+          <span class="src-tag src-${r.processed_by}">${t("src")[r.processed_by]}</span>${r.cloud_triage ? ` <span class="src-tag src-in_cloud">☁ ${t("d_cloud")}</span>` : ""}</p>
+        <dl class="meta">
+          <dt>${t("d_reporter")}</dt><dd>${esc(r.reporter?.name)} · ${esc(r.reporter?.document)}${r.reporter?.phone ? ` · ${esc(r.reporter.phone)}` : ""}</dd>
+          <dt>${t("d_original")}</dt><dd>“${esc(r.original_text)}”</dd>
+          <dt>${t("d_summary")}</dt><dd>${esc(tri.summary_en)}</dd>
+          <dt>${t("d_resources")}</dt><dd>${tri.resources_needed.map(esc).join(", ") || "—"}</dd>
+          <dt>${t("d_protocols")}</dt><dd>${instructionsFor(r.incident.protocols, lang).map(esc).join(" · ")}</dd>
+          <dt>${t("d_location")}</dt><dd>${loc}</dd>
+        </dl>
+      </article>`;
+    }).join("")}
+    <form method="dialog"><button class="btn big">${t("d_close")}</button></form>`;
+  $("#detail-body").querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => setStatus(c, b.dataset.status)));
+}
+
+async function setStatus(c, status) {
+  // Responders may only touch triage fields (see firestore.rules); every report in the case moves together.
+  const batch = writeBatch(db);
+  for (const r of c.reports) {
+    batch.update(doc(db, "reports", r.report_id), { status, assigned_to: auth.currentUser.email ?? auth.currentUser.uid, updated_at: serverTimestamp() });
+  }
+  try {
+    await batch.commit();
+    $("#d-msg") && ($("#d-msg").textContent = t("d_saved"));
+  } catch (e) {
+    console.error(e);
+    $("#d-msg") && ($("#d-msg").textContent = t("d_err"));
+  }
+}
+
+// ---------- AI situation brief (hybrid: Gemini Nano on this machine if available, cloud otherwise) ----------
+const briefModel = getGenerativeModel(ai, {
+  mode: InferenceMode.PREFER_ON_DEVICE,
+  inCloudParams: { model: CLOUD_MODEL, generationConfig: { temperature: 0.2, maxOutputTokens: 400 } },
+});
+$("#brief-btn").addEventListener("click", async () => {
+  const box = $("#brief");
+  const open = clusters.filter((c) => statusOf(c) !== "resolved").slice(0, 15);
+  if (!open.length) { box.innerHTML = `<p class="muted">${t("no_data")}</p>`; return; }
+  box.dataset.filled = "1";
+  box.innerHTML = `<p class="muted">${t("brief_working")}</p>`;
+  const lines = open.map((c, i) => {
+    const tri = effectiveTriage(c.lead);
+    return `${i + 1}. ${c.lead.emergency_code} | reports: ${c.count} | people: ${peopleOf(c)} | status: ${statusOf(c)} | ${tri.summary_en}`;
+  }).join("\n");
+  const prompt = `You are assisting an emergency operations center after an earthquake.
+Write a situation brief in ${lang === "es" ? "Spanish" : "English"} with at most 5 short bullet points ("- "), most urgent first.
+Mention case codes. Recommend which teams to dispatch first. Do not invent facts beyond the list.
+
+Open cases (most urgent first):
+${lines}`;
+  try {
+    const res = await briefModel.generateContent(prompt);
+    const where = res.response.inferenceSource === "on_device" ? "on_device" : "in_cloud";
+    const items = res.response.text().split("\n").map((l) => l.replace(/^[-*•]\s*/, "").trim()).filter(Boolean);
+    box.innerHTML = `<ul>${items.map((l) => `<li>${esc(l.replace(/\*\*/g, ""))}</li>`).join("")}</ul>
+      <p class="src-tag src-${where}">${t("src")[where]}</p>`;
+  } catch (e) {
+    console.error(e);
+    box.innerHTML = `<p class="error">${t("brief_error")}</p>`;
+  }
+});
+
+paintStatic();
