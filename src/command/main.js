@@ -676,7 +676,7 @@ function renderBoard(list) {
           <button type="button" data-move="${esc(c.id)}" data-dir="1" aria-label="${t("b_next")}" ${k === STATUS_FLOW.length - 1 ? "disabled" : ""}>›</button>
         </span>
       </footer>
-      ${open ? detailRow("case", c, byNewest(c)[0], true) + (c.count > 1 ? `<ol class="bc-reports">${byNewest(c).map((r) => `<li><span class="sev-dot" style="--c:${SEV_COLOR[effectiveTriage(r).severity]}"></span><span class="bc-r-txt">“${esc(r.original_text)}”</span><span class="st st-${repStatus(r)}">${t("status")[repStatus(r)]}</span><span class="mono muted">${esc(r.timestamp.slice(11, 16))}</span></li>`).join("")}</ol>` : "") : ""}
+      ${open ? cardDetail(c) : ""}
     </article>`;
   };
   board.innerHTML = STATUS_FLOW.map((s) => `
@@ -695,6 +695,34 @@ function renderBoard(list) {
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
     el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(.22, 1, .36, 1)" });
   });
+}
+
+// Compact detail inside a board card: only what the card doesn't already show.
+function cardDetail(c) {
+  const r = byNewest(c)[0];
+  const key = rowKey("case", c.id);
+  const tri = effectiveTriage(r);
+  const st = statusOf(c);
+  const conf = typeof tri.confidence === "number" ? `${Math.round(tri.confidence * (tri.confidence <= 1 ? 100 : 1))}%` : "—";
+  const steps = instructionsFor(r.incident.protocols, lang);
+  const gps = r.location?.lat != null;
+  const fact = (label, value, cls = "") => `<span class="bd-fact ${cls}"><i>${label}</i>${value}</span>`;
+  const cls = `detail-row bc-detail${justOpened === key ? " enter" : ""}${closing === key ? " leave" : ""}`;
+  return `<div class="${cls}" data-key="${esc(key)}" data-case="${esc(c.id)}"><div class="dr"><div class="dr-in bd">
+    <div class="dw-status bd-status" role="group" aria-label="${t("d_set_status")}" style="--s:${STATUS_FLOW.indexOf(st)}"><span class="seg-ink" aria-hidden="true"></span>
+      ${STATUS_FLOW.map((s) => `<button type="button" data-status="${s}" data-key="${esc(key)}" aria-pressed="${s === st}">${t("status_short")[s]}</button>`).join("")}
+    </div>
+    <span class="dr-msg" role="status"></span>
+    <p class="bd-line">${esc(r.reporter?.name)} <span class="muted">· ${esc(r.reporter?.document)}</span>${gps ? ` · <a href="https://www.google.com/maps?q=${r.location.lat},${r.location.lng}" target="_blank" rel="noopener">📍 ${t("d_map_short")}</a>` : ` · <span class="muted">${t("d_no_gps")}</span>`}</p>
+    <div class="bd-facts">
+      ${fact(t("d_victim"), t("victim")[tri.victim_status] ?? "—")}
+      ${fact(t("d_explosion"), tri.explosion_risk ? t("yes") : t("no"), tri.explosion_risk ? "warn" : "")}
+      ${fact(t("d_confidence"), conf)}
+    </div>
+    ${(tri.resources_needed ?? []).length ? `<div class="bd-tags">${tri.resources_needed.map((k) => `<span class="tag res">${esc(t("res")[k] ?? k)}</span>`).join("")}</div>` : ""}
+    ${steps.length ? `<details class="bd-steps"><summary>${t("d_sec_steps")} <span class="mono">(${steps.length})</span></summary><ol class="rc-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></details>` : ""}
+    ${c.count > 1 ? `<ol class="bc-reports">${byNewest(c).map((x) => `<li><span class="sev-dot" style="--c:${SEV_COLOR[effectiveTriage(x).severity]}"></span><span class="bc-r-txt">“${esc(x.original_text)}”</span><span class="st st-${repStatus(x)}">${t("status")[repStatus(x)]}</span><span class="mono muted">${esc(x.timestamp.slice(11, 16))}</span></li>`).join("")}</ol>` : ""}
+  </div></div></div>`;
 }
 
 // drag a card to another column to change the status of every report in the case
