@@ -78,6 +78,7 @@ await page.waitForSelector(".orb", { timeout: 5000 });
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${OUT}/${W}x${H}-3-analyzing.png` });
 await page.waitForSelector(".hero", { timeout: 20000 });
+console.log("read-aloud:", await page.evaluate(() => ({ supported: "speechSynthesis" in self, speaking: speechSynthesis.speaking || speechSynthesis.pending, button: document.querySelector("#speak")?.getAttribute("aria-pressed") })));
 await shot("4-result-offline");
 await fits("result");
 const code = (await page.textContent(".hero-code")).trim();

@@ -1,4 +1,5 @@
 import "./styles.css";
+import { voiceSupported, unlock as unlockVoice, speakLines, stop as stopVoice } from "./voice.js";
 import { t, lang, setLang } from "./i18n.js";
 import { icon } from "./icons.js";
 import { instructionsFor } from "./ai/protocols.js";
@@ -49,6 +50,7 @@ const state = {
 
 // Screen changes animate with the View Transitions API when available (progressive enhancement).
 function go(screen, extra = {}) {
+  if (screen !== "result") stopVoice();
   const update = () => {
     Object.assign(state, { screen }, extra);
     // analyzing / question / result belong to the "Report" tab.
@@ -223,7 +225,7 @@ function report() {
     out.classList.remove("bump"); void out.offsetWidth; out.classList.add("bump");
   }));
   $("#mic").addEventListener("click", dictate);
-  $("#send").addEventListener("click", submit);
+  $("#send").addEventListener("click", () => { unlockVoice(); submit(); });
   renderStrip();
 }
 
@@ -298,7 +300,7 @@ function finish(triage, processedBy, location) {
   state.draft = { text: "", form: {} };
   state.asked = false;
   navigator.vibrate?.([30, 40, 30]);
-  go("result", { current: r.report_id });
+  go("result", { current: r.report_id, speakNext: true });
 }
 
 // ---------- analyzing ----------
@@ -374,7 +376,10 @@ function result() {
         <p class="hero-label">${t("sev")[sev]}</p>
       </header>
       <section class="card glass todo">
-        <h2>${t("do_now")}</h2>
+        <div class="todo-head">
+          <h2>${t("do_now")}</h2>
+          ${voiceSupported ? `<button type="button" class="speak-btn" id="speak" aria-pressed="false">${icon("volume", 16)}<span>${t("listen")}</span><i class="eq" aria-hidden="true"><b></b><b></b><b></b></i></button>` : ""}
+        </div>
         <ol class="todo-list">${steps.map((s, i) => `<li style="--i:${i}"><span class="step-num">${i + 1}</span><span>${esc(s)}</span></li>`).join("")}</ol>
       </section>
       <section class="card glass status-card stagger">
@@ -391,6 +396,33 @@ function result() {
       <button class="btn big stagger" id="again">${icon("plus", 20)} ${t("new_report")}</button>
     </section>`;
   $("#again").addEventListener("click", () => go("report"));
+  if (voiceSupported) {
+    $("#speak").addEventListener("click", () => ($("#speak").getAttribute("aria-pressed") === "true" ? stopVoice() || setSpeaking(false) : readAloud(r, steps)));
+    if (state.speakNext) { state.speakNext = false; readAloud(r, steps); }
+  }
+}
+
+// Read the alert and every instruction aloud, highlighting the line being read.
+function readAloud(r, steps) {
+  const sev = r.incident.severity;
+  const lines = [
+    `${t("sev")[sev].replace(/\s*—\s*/, ". ")}. ${t("do_now")}.`,
+    ...steps.map((x, i) => `${t("step_n")(i + 1)} ${x}`),
+  ];
+  setSpeaking(true);
+  speakLines(lines, {
+    lang: lang === "es" ? "es-CO" : "en-US",
+    onLine: (i) => view.querySelectorAll(".todo-list li").forEach((li, k) => li.classList.toggle("speaking", k === i - 1)),
+    onEnd: () => setSpeaking(false),
+  });
+}
+function setSpeaking(on) {
+  const b = $("#speak");
+  if (!b) return;
+  b.setAttribute("aria-pressed", String(on));
+  b.querySelector("span").textContent = t(on ? "stop_voice" : "listen");
+  b.querySelector("svg").outerHTML = icon(on ? "stop" : "volume", 16);
+  if (!on) view.querySelectorAll(".todo-list li.speaking").forEach((li) => li.classList.remove("speaking"));
 }
 
 // ---------- history ----------

@@ -38,7 +38,7 @@ const STR = {
     one_question: "One quick question", yes: "Yes", no: "No", dont_know: "Don't know", skip: "Skip",
     // result
     sev: { RED: "RED — life at immediate risk", ORANGE: "ORANGE — injured or serious damage", YELLOW: "YELLOW — damage, nobody at risk", GREEN: "GREEN — safe" },
-    do_now: "Do this now", resources: "Help requested", code: "Emergency code",
+    do_now: "Do this now", listen: "Listen", stop_voice: "Stop", step_n: (n) => `Step ${n}.`, resources: "Help requested", code: "Emergency code",
     processed: { on_device: "On-device AI (Gemini Nano)", in_cloud: "Cloud AI (Gemini)", local_rules: "Offline rules (no AI)" },
     cloud_checked: "Re-checked by cloud AI",
     sync: { queued_offline: "Saved on phone — will send when signal returns", sending: "Sending…", sent: "Delivered to rescue teams", error: "Not sent yet — retrying" },
@@ -83,7 +83,7 @@ const STR = {
     analyzing: { on_device: "Analizando en este equipo…", in_cloud: "Analizando en la nube…", local_rules: "Analizando sin internet…" },
     one_question: "Una pregunta rápida", yes: "Sí", no: "No", dont_know: "No sé", skip: "Omitir",
     sev: { RED: "ROJO — vida en riesgo inmediato", ORANGE: "NARANJA — heridos o daño grave", YELLOW: "AMARILLO — daños, nadie en riesgo", GREEN: "VERDE — a salvo" },
-    do_now: "Haz esto ahora", resources: "Ayuda solicitada", code: "Código de emergencia",
+    do_now: "Haz esto ahora", listen: "Escuchar", stop_voice: "Detener", step_n: (n) => `Paso ${n}.`, resources: "Ayuda solicitada", code: "Código de emergencia",
     processed: { on_device: "IA en el equipo (Gemini Nano)", in_cloud: "IA en la nube (Gemini)", local_rules: "Reglas offline (sin IA)" },
     cloud_checked: "Revisado por la IA en la nube",
     sync: { queued_offline: "Guardado en el celular — se envía cuando vuelva la señal", sending: "Enviando…", sent: "Entregado a los equipos de rescate", error: "Aún no enviado — reintentando" },
