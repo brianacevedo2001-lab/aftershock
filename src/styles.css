@@ -191,18 +191,38 @@ progress { width: 100%; height: 6px; margin-top: .4rem; accent-color: var(--acce
 
 /* ---------- report ---------- */
 .rep { gap: .7rem; }
-.compose { position: relative; display: grid; gap: .45rem; padding: .85rem 1rem; cursor: text; color: inherit; font-size: inherit; }
+/* The compose card takes the free height: the text box grows, the voice button stays big and in reach. */
+.compose { display: flex; flex-direction: column; gap: .55rem; padding: .85rem 1rem; flex: 1 0 auto; }
 .compose-title { font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em; }
 .compose textarea {
-  resize: none; min-height: 0; height: 3.4rem; padding: .55rem 3.2rem .55rem .75rem; font-size: 1rem; line-height: 1.35;
+  resize: none; flex: 1 1 3.2rem; min-height: 3.2rem; max-height: 14rem; padding: .6rem .75rem; font-size: 1rem; line-height: 1.35;
 }
+.voice { display: flex; align-items: center; gap: .9rem; }
+.voice-tx { display: grid; gap: .1rem; min-width: 0; }
+.voice-tx b { font-size: 1rem; }
+.voice-tx small { color: var(--muted); font-size: .8rem; }
 .mic {
-  position: absolute; right: 1.5rem; bottom: 1.3rem; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
-  border: 1px solid var(--line-2); background: var(--card-2); color: var(--accent);
+  position: relative; isolation: isolate; flex: none; width: 66px; height: 66px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 10px 26px rgba(90, 120, 255, .5), inset 0 1px 0 rgba(255, 255, 255, .3);
+  transition: transform .2s var(--spring);
 }
-.mic.live { color: #fff; background: var(--red); border-color: var(--red); }
-@media (prefers-reduced-motion: no-preference) { .mic.live { animation: breathe 1.2s ease-in-out infinite; } }
-@keyframes breathe { 50% { transform: scale(1.08); } }
+.mic:active { transform: scale(.92); }
+.mic > svg { position: relative; }
+.mic-ring { position: absolute; inset: 0; border-radius: 50%; z-index: -1; background: var(--accent); opacity: 0; }
+.mic.live { background: linear-gradient(135deg, var(--red), var(--red-2)); box-shadow: 0 10px 26px rgba(255, 59, 71, .5); }
+.mic.live .mic-ring { background: var(--red); }
+.mic.live + .voice-tx b { color: #ff8a92; }
+@media (prefers-reduced-motion: no-preference) {
+  .mic-ring { animation: ripple 2.4s var(--ease) infinite; }
+  .mic-ring.r2 { animation-delay: 1.2s; }
+  .mic.live .mic-ring { animation-duration: 1.2s; }
+  .mic.live .mic-ring.r2 { animation-delay: .6s; }
+  .mic.live > svg { animation: breathe 1.2s ease-in-out infinite; }
+}
+@keyframes ripple { 0% { opacity: .5; transform: scale(1); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes breathe { 50% { transform: scale(1.12); } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .mic-msg { margin-top: -.3rem; }
 
 .strip { display: flex; gap: .5rem; margin-top: -.15rem; }
@@ -217,7 +237,7 @@ progress { width: 100%; height: 6px; margin-top: .4rem; accent-color: var(--acce
 .eng-local_rules { color: var(--yellow); border-color: rgba(255, 210, 63, .35); }
 .gps-on { color: var(--green); }
 .flags { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
-.rep .flags { flex: 1 1 auto; min-height: 0; grid-template-rows: repeat(2, minmax(68px, 118px)); align-content: center; }
+.rep .flags { flex: 0 1 auto; min-height: 0; grid-template-rows: repeat(2, minmax(68px, 104px)); }
 .flag {
   --c: var(--accent); position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem;
   min-height: 68px; padding: .5rem .2rem; border-radius: 16px; border: 1px solid var(--line);
@@ -351,7 +371,9 @@ progress { width: 100%; height: 6px; margin-top: .4rem; accent-color: var(--acce
   .screen, .rep, .res { gap: .55rem; }
   .flag { min-height: 68px; }
   .flag-ic { width: 36px; height: 36px; }
-  .compose textarea { height: 2.9rem; }
+  .compose textarea { flex-basis: 2.6rem; min-height: 2.6rem; }
+  .mic { width: 56px; height: 56px; }
+  .voice-tx small { font-size: .75rem; }
   .sos { min-height: 56px; }
   .orb { width: 120px; height: 120px; }
   .hero { padding: .8rem 1rem .9rem; }
@@ -365,6 +387,8 @@ progress { width: 100%; height: 6px; margin-top: .4rem; accent-color: var(--acce
   .todo-list { gap: .45rem; }
   .todo-list li { font-size: .9rem; }
   .status-card { padding: .6rem .9rem; gap: .45rem; }
+  .voice-tx small { display: none; }
+  .compose { padding-block: .7rem; gap: .45rem; }
   .status-card .chips { display: none; } /* responders still see the requested help in the command center */
   .btn.big { min-height: 48px; }
   .tabs button { padding-block: .3rem .25rem; }

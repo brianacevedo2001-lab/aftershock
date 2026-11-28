@@ -173,11 +173,17 @@ function report() {
   const d = state.draft;
   view.innerHTML = `
     <section class="screen rep">
-      <label class="compose card glass stagger" for="txt">
-        <span class="compose-title">${t("what_happening")}</span>
+      <div class="compose card glass stagger">
+        <label class="compose-title" for="txt">${t("what_happening")}</label>
         <textarea id="txt" rows="2" maxlength="1000" placeholder="${t("placeholder")}">${esc(d.text)}</textarea>
-        <button class="mic" id="mic" type="button" aria-label="${t("dictate")}" title="${t("dictate")}">${icon("mic", 20)}</button>
-      </label>
+        <div class="voice">
+          <button class="mic" id="mic" type="button" aria-describedby="voice-tx">
+            <span class="mic-ring" aria-hidden="true"></span><span class="mic-ring r2" aria-hidden="true"></span>
+            ${icon("mic", 30)}<span class="sr-only">${t("dictate")}</span>
+          </button>
+          <span class="voice-tx" id="voice-tx"><b>${t("tap_to_speak")}</b><small>${t("voice_sub")}</small></span>
+        </div>
+      </div>
       <p class="hint mic-msg" id="mic-msg" hidden></p>
       <div class="strip stagger" id="strip" aria-live="polite"></div>
       <div class="flags stagger" role="group" aria-label="${t("quick")}">
@@ -235,6 +241,13 @@ function renderStrip() {
     <span class="strip-item ${gps ? "gps-on" : "gps-off"}">${icon("pin", 15)}<span>GPS${gps ? "" : " —"}</span></span>`;
 }
 
+function setMicLive(on) {
+  $("#mic")?.classList.toggle("live", on);
+  const b = $("#voice-tx b");
+  if (b) b.textContent = t(on ? "listening" : "tap_to_speak");
+  if (on) navigator.vibrate?.(20);
+}
+
 function dictate() {
   const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   const msg = $("#mic-msg");
@@ -242,14 +255,14 @@ function dictate() {
   const rec = new SR();
   rec.lang = lang === "es" ? "es-CO" : "en-US";
   rec.interimResults = false;
-  $("#mic").classList.add("live");
+  setMicLive(true);
   rec.onresult = (e) => {
     const said = Array.from(e.results).map((r) => r[0].transcript).join(" ");
     state.draft.text = [state.draft.text, said].filter(Boolean).join(" ");
     $("#txt").value = state.draft.text;
   };
   rec.onerror = () => { msg.hidden = false; msg.textContent = t("dictation_unavailable"); };
-  rec.onend = () => $("#mic")?.classList.remove("live");
+  rec.onend = () => setMicLive(false);
   rec.start();
 }
 
