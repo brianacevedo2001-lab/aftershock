@@ -1,58 +1,107 @@
-# AfterShock
+<p align="center">
+  <img src="docs/assets/hero.svg" alt="AfterShock — say what's happening, get an AI emergency report on the phone, with no signal" width="100%">
+</p>
 
-> **AfterShock thinks locally when the network is gone, and syncs when it comes back.**
+<p align="center">
+  <a href="https://aftershock-3712b.web.app"><img alt="Web app" src="https://img.shields.io/badge/Web_app-live-2fd27a?style=for-the-badge&logo=googlechrome&logoColor=white"></a>
+  <a href="https://github.com/brianacevedo2001-lab/aftershock/releases/tag/v1.0.0"><img alt="Android APK" src="https://img.shields.io/badge/Android-APK-3ddc84?style=for-the-badge&logo=android&logoColor=white"></a>
+  <a href="https://aftershock-3712b.web.app/command"><img alt="Command center" src="https://img.shields.io/badge/Command_center-live-38bdf8?style=for-the-badge&logo=firebase&logoColor=white"></a>
+  <br>
+  <img alt="Firebase AI Logic" src="https://img.shields.io/badge/Firebase_AI_Logic-hybrid-ffca28?style=flat-square&logo=firebase&logoColor=black">
+  <img alt="Gemini Nano" src="https://img.shields.io/badge/Gemini_Nano-on--device-8e75ff?style=flat-square&logo=googlegemini&logoColor=white">
+  <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white">
+  <img alt="PWA" src="https://img.shields.io/badge/PWA-offline--first-5a0fc8?style=flat-square&logo=pwa&logoColor=white">
+  <img alt="License" src="https://img.shields.io/badge/license-Apache_2.0-blue?style=flat-square">
+</p>
 
-Emergency reporting for earthquakes and disasters that keeps working with **no signal and no data**, on
-**any phone**. Built for the **#BuildHybridAI 2026** hackathon with **Firebase AI Logic hybrid inference**
-(Gemini Nano on the device, Gemini in the cloud), on **Android (native Kotlin)** and **Web (Chrome PWA)**.
+<h3 align="center">AfterShock turns what someone says or types into an AI-triaged emergency report — on the phone, with no signal.</h3>
 
-- **Citizen web app:** https://aftershock-3712b.web.app
-- **Command center (responders):** https://aftershock-3712b.web.app/command
-- **Android APK:** see [Releases](https://github.com/brianacevedo2001-lab/aftershock/releases)
+---
 
-## The problem
+## 🚨 The problem
 
-After an earthquake the mobile network collapses exactly when people need help. Citizens don't know what
-to do in the first minutes, and rescuers don't know where people are trapped. Pereira and the Eje Cafetero
-(Colombia) lived this in the 1999 earthquake.
+When an earthquake hits, **the mobile network collapses exactly when people need help most**. Citizens don't
+know what to do in the first minutes, and rescuers don't know where people are trapped. Pereira and the Eje
+Cafetero, in Colombia, lived it in the 1999 earthquake.
 
-## What it does
+## 📱 See it work — airplane mode, start to finish
 
-1. A citizen **says or types** what is happening — *"my neighbor is trapped, I smell gas"* — or taps big
-   buttons (trapped, injured, gas, fire…).
-2. AfterShock turns it into a **structured emergency report**: severity, emergency code
-   (`ROJO-ATR-GAS` = red, trapped person, gas leak), risks, people affected and help needed.
-3. It shows **verified safety instructions** in that order and **reads them aloud** with the phone's own
-   offline voice ("Do not light matches or use switches…").
-4. The report is **saved on the phone** and **sent automatically as soon as signal returns**, with the GPS
-   position (GPS works without data).
-5. In the **command center**, responders see a live map, grouped duplicates, charts, an AI situation brief
-   and a Kanban board with a **per-stage stopwatch** for every case.
+<table>
+<tr>
+<td width="340" valign="top"><img src="docs/assets/demo-offline.gif" alt="Airplane mode: the citizen types a report, taps Trapped, gets ROJO-ATR-GAS with safety steps, and the report is delivered when signal returns" width="320"></td>
+<td valign="top">
 
-## Hybrid AI, built for every phone
+**1. No signal.** The phone is offline — the app says so, and shows which engine will run.
 
-Most people in a disaster zone don't own a flagship. AfterShock picks the best engine available on
-**this** phone, **right now**, and tells the user which one it used:
+**2. Say or type it.** *"My neighbor is trapped and I smell gas"* — or tap big buttons.
 
-| Tier | When | How |
-|---|---|---|
-| 1. **Gemini Nano on the device** | Compatible phone/PC, with or without signal | Firebase AI Logic `InferenceMode.PREFER_ON_DEVICE` (Web: Chrome Prompt API; Android: AICore via `firebase-ai-ondevice`) |
-| 2. **Gemini in the cloud** | Any device with some signal | Same hybrid model falls back automatically (`gemini-3.5-flash-lite`, structured JSON) |
-| 3. **Local rules (no AI)** | No compatible model **and** no signal | Keyword + guided-form triage with the same output schema; **re-triaged by Gemini in the cloud when it syncs** (severity is never downgraded) |
+**3. Instant triage.** `ROJO-ATR-GAS` = 🔴 red · trapped person · gas leak, with people affected,
+explosion risk and the help needed.
 
-`response.inferenceSource` (`on_device` / `in_cloud`) is stored with every report, so responders know
-which engine classified it.
+**4. What to do now — read aloud.** Verified steps, most urgent first (*"Do not light matches or use
+switches"*), spoken by the phone's offline voice so nobody has to read under stress.
 
-### Design principle: the AI only classifies
+**5. Signal returns → delivered.** The queued report syncs in **seconds** (≈3.5 s in this recording), gets
+a second opinion from Gemini in the cloud and lands live in the command center.
 
-The model only picks values from **closed lists** (incident types, severities, protocols, resources) and
-returns JSON validated by a schema. It never writes safety advice: instructions come from a verified
-catalog (`src/ai/protocols.js`, `Protocols.kt`). Safety rules are enforced **in code** after every model
-answer (`sanitize.js` / `Sanitize.kt`): a trapped person, fire or unconscious victim is always RED, two
-combined hazards with people are RED, a gas leak always starts with "no sparks". Time, GPS, report ID and the
-emergency code are built deterministically by the app.
+</td>
+</tr>
+</table>
 
-## Firebase products used
+## 🧠 Hybrid AI, built for every phone
+
+Most people in a disaster zone don't own a flagship. AfterShock picks the **best engine available on this
+phone, right now** — and always shows which one it used.
+
+<p align="center"><img src="docs/assets/tiers.svg" alt="Citizen → Gemini Nano on the device, or Gemini in the cloud, or offline rules → emergency report read aloud → queued on the phone → command center when signal returns" width="100%"></p>
+
+| | Tier | When | How |
+|---|---|---|---|
+| 🟢 | **Gemini Nano on the device** | Compatible phone/PC, with or without signal | Firebase AI Logic `InferenceMode.PREFER_ON_DEVICE` — Web: Chrome Prompt API · Android: AICore via `firebase-ai-ondevice` |
+| 🔵 | **Gemini in the cloud** | Any device with some signal | The same hybrid model falls back automatically (`gemini-3.5-flash-lite`, JSON schema output) |
+| 🟡 | **Offline rules (no AI)** | No compatible model **and** no signal | Keyword + guided-form triage with the same schema; **re-triaged by Gemini when it syncs** — severity can only go up |
+
+`response.inferenceSource` (`on_device` / `in_cloud`) is stored with every report, so responders know which
+engine classified it.
+
+### When the signal comes back
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as 📱 Citizen phone
+    participant G as ☁️ Gemini (AI Logic)
+    participant F as 🔥 Firestore
+    participant R as 🖥️ Command center
+    Note over C: Airplane mode — report triaged on the phone,<br/>instructions read aloud, saved in the queue
+    C-->>C: signal validated by Android / browser "online"
+    C->>G: re-triage reports made by offline rules (max 6 s)
+    G-->>C: structured JSON — severity can only go UP
+    C->>F: create reports/{id} (Security Rules validate it)
+    F-->>R: onSnapshot — live map, grouping, board
+    R->>F: responder moves the case → stage_times[status]
+```
+
+## 🛡️ The AI only classifies — it never improvises advice
+
+- The model only picks values from **closed lists** (incident types, severities, protocols, resources) and
+  returns JSON validated by a **schema**.
+- **Safety rules are enforced in code** after every answer (`sanitize.js` / `Sanitize.kt`): a trapped person,
+  fire or unconscious victim is always 🔴 RED · two combined hazards with people are 🔴 RED · a gas leak always
+  starts with *"no sparks"*. A model mistake can never downplay an emergency.
+- Instructions come from a **verified catalog** (`src/ai/protocols.js`, `Protocols.kt`), never from free text.
+- Time, GPS, report ID and the emergency code are built **deterministically** by the app.
+
+## 🖥️ Command center for responders
+
+- 🗺️ **Live dark map** of Pereira with glowing markers sized by number of reports (red cases pulse).
+- 🧩 **Duplicates grouped** into one case (same or related incident within 150 m and 45 min).
+- 📈 **Reports over time** and **incidents by type** charts, plus an **AI situation brief** written by Gemini.
+- 🗂️ **Kanban board** New → Acknowledged → Dispatched → Resolved, drag & drop, each report of a case movable
+  on its own, and a **second-by-second stopwatch per stage** that turns amber and red by severity
+  (a 🔴 case waiting 5 minutes is already critical).
+
+## 🔥 Firebase products used
 
 | Product | Use |
 |---|---|
@@ -62,7 +111,7 @@ emergency code are built deterministically by the app.
 | **Cloud Firestore** | Reports, responder roster, live command center (`onSnapshot`); Security Rules validate every report |
 | **Firebase Hosting** | Citizen PWA and command center |
 
-## Repository layout
+## 🗂️ Repository layout
 
 ```
 index.html, src/main.js        Citizen web app (offline-first PWA, service worker)
@@ -85,9 +134,10 @@ tools/e2e-citizen.mjs          Playwright end-to-end test: offline report → si
 tools/seed-demo.mjs            Seeds fictitious demo reports through the real triage tiers
 ```
 
-## Run it yourself
+## 🚀 Run it yourself
 
-### 1. Firebase project
+<details>
+<summary><b>1. Firebase project</b></summary>
 
 1. Create a Firebase project and enable **AI Logic** (Gemini Developer API), **Authentication**
    (Anonymous + Email/Password), **Cloud Firestore** and **Hosting**.
@@ -95,7 +145,10 @@ tools/seed-demo.mjs            Seeds fictitious demo reports through the real tr
 3. **App Check:** Web → reCAPTCHA Enterprise provider; Android → debug provider (register the debug token).
 4. Deploy the rules: `npx firebase deploy --only firestore:rules`.
 
-### 2. Web (citizen app + command center)
+</details>
+
+<details>
+<summary><b>2. Web (citizen app + command center)</b></summary>
 
 Requirements: Node.js 20+.
 
@@ -117,7 +170,10 @@ the app uses tiers 2 and 3 automatically.
 **Responder account:** create an Email/Password user in Authentication, then a Firestore document
 `responders/{uid}` (any field, e.g. `name`). Only accounts listed there can open the command center.
 
-### 3. Android
+</details>
+
+<details>
+<summary><b>3. Android</b></summary>
 
 Requirements: Android SDK (compileSdk 36), JDK 17+, minSdk 26.
 
@@ -135,14 +191,19 @@ Gemini Nano runs on AICore-compatible phones (e.g. recent Pixel and Galaxy flags
 uses the cloud or local tiers. For offline dictation, the app asks Android to download the offline speech
 pack the first time it opens with signal.
 
-### 4. Demo data (optional)
+</details>
+
+<details>
+<summary><b>4. Demo data (optional)</b></summary>
 
 ```bash
 npx vite --port 5173 &
 node tools/seed-demo.mjs   # fictitious reports in Pereira, through the real triage tiers, tagged demo: true
 ```
 
-## Privacy and safety
+</details>
+
+## 🔒 Privacy and safety
 
 - Only the **last 4 digits** of the ID number leave the phone.
 - Citizens can only create and read **their own** reports; nobody can delete reports; responders can only
@@ -150,6 +211,6 @@ node tools/seed-demo.mjs   # fictitious reports in Pereira, through the real tri
 - No API keys or tokens are committed: the Firebase web config is a set of public identifiers protected by
   App Check and Security Rules; debug tokens and `google-services.json` are git-ignored.
 
-## License
+## 📄 License
 
 [Apache License 2.0](LICENSE)

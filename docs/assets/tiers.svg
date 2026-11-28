@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="300" viewBox="0 0 1000 300" role="img" aria-label="AfterShock picks the best engine: Gemini Nano on the device, Gemini in the cloud, or offline rules; then queues the report and syncs when signal returns">
+  <defs>
+    <style>
+      text { font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+      .mono { font-family: ui-monospace, Consolas, monospace; }
+      .flow { stroke-dasharray: 6 8; animation: flow 1s linear infinite; }
+      @keyframes flow { to { stroke-dashoffset: -14; } }
+      .pkt { animation: travel 4.5s cubic-bezier(.4,0,.2,1) infinite; }
+      @keyframes travel {
+        0% { transform: translate(0, 0); opacity: 0; }
+        6% { opacity: 1; }
+        30% { transform: translate(250px, -90px); }
+        45% { transform: translate(250px, 0); }
+        60% { transform: translate(250px, 90px); }
+        72% { transform: translate(541px, 0); }
+        84% { transform: translate(541px, 0); }
+        94% { transform: translate(724px, 0); opacity: 1; }
+        100% { transform: translate(724px, 0); opacity: 0; }
+      }
+      .t1 { animation: hl 4.5s infinite; } .t2 { animation: hl 4.5s 0.7s infinite; } .t3 { animation: hl 4.5s 1.35s infinite; }
+      @keyframes hl { 0%, 20%, 50%, 100% { stroke-opacity: .45; } 30%, 40% { stroke-opacity: 1; } }
+      .sync { animation: syncp 4.5s infinite; transform-origin: 880px 150px; }
+      @keyframes syncp { 0%, 82% { transform: scale(1); } 90% { transform: scale(1.06); } 100% { transform: scale(1); } }
+      @media (prefers-reduced-motion: reduce) { .flow, .pkt, .t1, .t2, .t3, .sync { animation: none; } }
+    </style>
+  </defs>
+  <rect width="1000" height="300" rx="20" fill="#05070b"/>
+
+  <!-- citizen -->
+  <rect x="24" y="110" width="150" height="80" rx="16" fill="#161c26" stroke="#273041"/>
+  <text x="99" y="143" text-anchor="middle" font-size="15" font-weight="700" fill="#f4f6fa">Citizen</text>
+  <text x="99" y="166" text-anchor="middle" font-size="12" fill="#9aa5b8">voice · text · buttons</text>
+
+  <!-- connectors -->
+  <path class="flow" d="M174 150 C210 150 220 60 262 60" fill="none" stroke="#2fd27a" stroke-width="2"/>
+  <path class="flow" d="M174 150 H262" fill="none" stroke="#38bdf8" stroke-width="2"/>
+  <path class="flow" d="M174 150 C210 150 220 240 262 240" fill="none" stroke="#ffd23f" stroke-width="2"/>
+
+  <!-- tiers -->
+  <g font-size="14">
+    <rect class="t1" x="262" y="30" width="290" height="60" rx="14" fill="#0f2a1c" stroke="#2fd27a" stroke-width="2"/>
+    <text x="282" y="56" font-weight="800" fill="#5ee39c">1 · Gemini Nano on the device</text>
+    <text x="282" y="76" font-size="12" fill="#9aa5b8">compatible phone/PC · works offline</text>
+    <rect class="t2" x="262" y="120" width="290" height="60" rx="14" fill="#0e2236" stroke="#38bdf8" stroke-width="2"/>
+    <text x="282" y="146" font-weight="800" fill="#7cc9ff">2 · Gemini in the cloud</text>
+    <text x="282" y="166" font-size="12" fill="#9aa5b8">any phone with some signal</text>
+    <rect class="t3" x="262" y="210" width="290" height="60" rx="14" fill="#2a2410" stroke="#ffd23f" stroke-width="2"/>
+    <text x="282" y="236" font-weight="800" fill="#ffe17a">3 · Offline rules (no AI)</text>
+    <text x="282" y="256" font-size="12" fill="#9aa5b8">no model · no signal · any phone</text>
+  </g>
+
+  <!-- to report + queue -->
+  <path class="flow" d="M552 60 C600 60 600 150 640 150 M552 150 H640 M552 240 C600 240 600 150 640 150" fill="none" stroke="#5aa9ff" stroke-opacity=".7" stroke-width="2"/>
+  <rect x="640" y="110" width="150" height="80" rx="16" fill="#2a1416" stroke="#ff3b47" stroke-opacity=".7"/>
+  <text x="715" y="142" text-anchor="middle" class="mono" font-size="14" font-weight="800" fill="#ff8a92">ROJO-ATR-GAS</text>
+  <text x="715" y="166" text-anchor="middle" font-size="12" fill="#9aa5b8">instructions read aloud</text>
+  <path class="flow" d="M790 150 H820" fill="none" stroke="#a855f7" stroke-width="2"/>
+  <g class="sync">
+    <rect x="820" y="104" width="156" height="92" rx="16" fill="#1a1030" stroke="#a855f7" stroke-opacity=".7"/>
+    <text x="898" y="136" text-anchor="middle" font-size="14" font-weight="800" fill="#d7b8ff">Queued on phone</text>
+    <text x="898" y="158" text-anchor="middle" font-size="12" fill="#9aa5b8">signal returns →</text>
+    <text x="898" y="178" text-anchor="middle" font-size="12" fill="#9aa5b8">command center</text>
+  </g>
+
+  <!-- traveling report -->
+  <circle class="pkt" cx="174" cy="150" r="7" fill="#ff3b47"/>
+</svg>
