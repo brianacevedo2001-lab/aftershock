@@ -2,22 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#111418">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0b0e13">
   <meta name="description" content="AfterShock: emergency reports that work without signal. On-device AI when available, cloud AI with signal, offline rules on any phone.">
   <title>AfterShock</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-192.png">
 </head>
 <body>
+  <div class="aurora" aria-hidden="true"></div>
   <header class="bar">
-    <div class="brand"><img src="/icon.svg" alt="" width="28" height="28"><span>AfterShock</span></div>
-    <span id="net" class="pill" role="status"></span>
-    <button id="lang" class="btn small" type="button" aria-label="Language / Idioma"></button>
+    <div class="brand"><img src="/icon.svg" alt="" width="30" height="30"><span>AfterShock</span></div>
+    <span id="pending" class="chip warn" role="status" hidden></span>
+    <span id="net" class="net" role="status"><i class="dot"></i><span></span></span>
+    <button id="lang" class="lang" type="button" aria-label="Language / Idioma"></button>
   </header>
-  <p id="pending" class="pending" role="status" hidden></p>
-  <main id="view" aria-live="polite"></main>
+  <main id="view" tabindex="-1"></main>
   <nav class="tabs" aria-label="Sections">
+    <span class="tab-ink" aria-hidden="true"></span>
     <button id="tab-report" data-screen="report" type="button"></button>
     <button id="tab-history" data-screen="history" type="button"></button>
     <button id="tab-profile" data-screen="onboarding" type="button"></button>
