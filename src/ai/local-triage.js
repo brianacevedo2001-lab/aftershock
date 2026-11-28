@@ -31,6 +31,14 @@ const KEYWORDS = {
   safe_report: ["estamos bien", "estoy bien", "a salvo", "todos bien", "nadie herido", "we are fine", "i'm fine", "im fine", "we're safe", "safe"],
 };
 
+// Negated harm ("sin heridas", "nadie herido", "nobody is hurt", "no está atrapado") is removed before matching.
+// Strong cues may sit up to 3 words before the harm word; a bare "no" only right before it (or with one verb in
+// between), so "no puede salir y está herido" still counts as trapped AND injured.
+const HARM = String.raw`(?:herid\w*|lastimad\w*|golpead\w*|lesionad\w*|atrapad\w*|sangr\w*|injur\w*|hurt|trapped|wounded|bleeding)`;
+const NEG_STRONG = new RegExp(String.raw`\b(?:sin|nadie|ningun[oa]?|no hay|no hubo|nobody|no one|noone|without|none|not anyone)\b(?:\s+\w+){0,3}?\s+` + HARM, "g");
+const NEG_NO = new RegExp(String.raw`\b(?:no|not|isn't|aren't|wasn't)\s+(?:(?:esta|estan|estamos|estoy|hay|quedo|salio|is|are|was|were|got|seems?)\s+)?` + HARM, "g");
+const stripNegations = (t) => t.replace(NEG_STRONG, " ").replace(NEG_NO, " ");
+
 // "huele a" / "smell" only mean gas when combined with gas-like words or alone; avoid false gas on "huele a humo".
 function hasGas(t) {
   if (/\bgas\b|pipeta|cilindro|propane|propano/.test(t)) return true;
@@ -150,8 +158,9 @@ function severityFor(incidents, victimStatus, peopleAtRisk) {
  *          unconscious?:boolean, safe?:boolean, people?:number}} [form]  Guided form answers (big buttons)
  */
 export function localTriage(text = "", form = {}) {
-  const t = norm(text);
-  const incidents = detectIncidents(t);
+  const raw = norm(text);
+  const t = stripNegations(raw);
+  let incidents = detectIncidents(t);
 
   // Guided form answers are explicit user input: they always win over keywords.
   const fromForm = [
@@ -159,19 +168,29 @@ export function localTriage(text = "", form = {}) {
     ["injured", "injured_person"], ["collapse", "structural_collapse"], ["flooding", "flooding"], ["safe", "safe_report"],
   ];
   for (const [key, type] of fromForm) if (form[key] && !incidents.includes(type)) incidents.push(type);
-  if (incidents.length > 1) {
-    const i = incidents.indexOf("safe_report");
-    if (i >= 0) incidents.splice(i, 1);
+  // "A salvo" pressed on its own is the person's explicit answer: it wins over alarm words left in the text.
+  // Threats to people are dropped; other hazards stay as context (secondary) and cap the severity at YELLOW.
+  const onlySafe = form.safe && !fromForm.some(([k]) => k !== "safe" && form[k]);
+  if (onlySafe) {
+    const hazards = incidents.filter((x) => !["safe_report", "trapped_person", "injured_person", "medical_emergency", "missing_person"].includes(x));
+    incidents = ["safe_report", ...hazards.sort((a, b) => PRIORITY_ORDER.indexOf(a) - PRIORITY_ORDER.indexOf(b))];
+  } else {
+    if (incidents.length > 1) {
+      const i = incidents.indexOf("safe_report");
+      if (i >= 0) incidents.splice(i, 1);
+    }
+    incidents.sort((a, b) => PRIORITY_ORDER.indexOf(a) - PRIORITY_ORDER.indexOf(b));
   }
-  incidents.sort((a, b) => PRIORITY_ORDER.indexOf(a) - PRIORITY_ORDER.indexOf(b));
 
   const primary = incidents[0] ?? "other";
   const secondary = incidents.slice(1, 3);
   let people = Number.isInteger(form.people) ? form.people : detectPeople(t);
   if (!people && ["trapped_person", "injured_person", "medical_emergency", "missing_person"].includes(primary)) people = 1;
   const victimStatus = form.unconscious ? "unconscious" : detectVictimStatus(t, incidents);
-  const peopleAtRisk = people > 0 || ["trapped_person", "injured_person", "medical_emergency"].some((x) => incidents.includes(x));
-  const severity = severityFor(incidents.length ? incidents : ["other"], victimStatus, peopleAtRisk);
+  const peopleAtRisk = (!onlySafe && people > 0) || ["trapped_person", "injured_person", "medical_emergency"].some((x) => incidents.includes(x));
+  const severity = onlySafe
+    ? (incidents.length > 1 ? "YELLOW" : "GREEN")
+    : severityFor(incidents.length ? incidents : ["other"], victimStatus, peopleAtRisk);
   const explosion = incidents.includes("gas_leak") && (incidents.includes("fire") || incidents.includes("electrical_hazard") || peopleAtRisk);
 
   const resources = [...new Set(incidents.flatMap((x) => RESOURCES[x]))];
@@ -199,7 +218,7 @@ export function localTriage(text = "", form = {}) {
     confidence: Math.round(confidence * 100) / 100,
     summary_en: summaryFor(primary, secondary, people),
   };
-  const relation = detectRelation(t);
+  const relation = detectRelation(raw);
   if (relation) result.victim_relation = relation;
   if (confidence < 0.7) result.follow_up_question = followUp(primary, t);
   return result;

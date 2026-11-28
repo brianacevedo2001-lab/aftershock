@@ -105,3 +105,39 @@ test("guided form overrides a 'safe' keyword", () => {
   const r = localTriage("estoy bien", { injured: true });
   assert.equal(r.primary_incident, "injured_person");
 });
+
+// Negations: "sin heridas", "nadie herido", "nobody hurt" must not raise an injury/trapped alarm.
+test("negated injuries do not escalate (Spanish)", () => {
+  const r = localTriage("estamos bien, toda la familia salió a la calle sin heridas", { safe: true, people: 5 });
+  assertValidShape(r);
+  assert.equal(r.primary_incident, "safe_report");
+  assert.equal(r.severity, "GREEN");
+});
+
+test("'nadie herido' with roof damage is structural damage, not injured", () => {
+  const r = localTriage("se cayeron tejas en Corales, nadie herido pero la casa quedó sin techo");
+  assertValidShape(r);
+  assert.equal(r.primary_incident, "structural_collapse");
+  assert.ok(!r.secondary_risks.includes("injured_person"));
+  assert.equal(r.severity, "YELLOW");
+});
+
+test("negated injuries do not escalate (English)", () => {
+  const r = localTriage("we are safe, nobody is hurt, only some broken windows", { safe: true });
+  assertValidShape(r);
+  assert.equal(r.primary_incident, "safe_report");
+  assert.equal(r.severity, "GREEN");
+});
+
+test("a plain 'no' right before the hazard is a negation, a 'no' far from it is not", () => {
+  assert.equal(localTriage("mi hijo no está herido, estamos bien").severity, "GREEN");
+  const r = localTriage("no puede salir y está herido");
+  assert.equal(r.primary_incident, "trapped_person");
+  assert.ok(r.secondary_risks.includes("injured_person"));
+});
+
+test("'A salvo' button wins over leftover alarm words when nothing else is selected", () => {
+  const r = localTriage("todos salimos, había humo pero ya estamos bien", { safe: true });
+  assertValidShape(r);
+  assert.notEqual(r.severity, "RED");
+});
