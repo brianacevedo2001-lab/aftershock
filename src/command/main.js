@@ -261,6 +261,7 @@ function renderDetail() {
           <span class="src-tag src-${r.processed_by}">${t("src")[r.processed_by]}</span>${r.cloud_triage ? ` <span class="src-tag src-in_cloud">☁ ${t("d_cloud")}</span>` : ""}
           <span class="rc-time mono">${esc(r.timestamp.replace("T", " ").slice(0, 16))}</span>
         </header>
+        <p class="rc-loc">📍 ${loc} <span class="mono muted">· ${esc(r.report_id)}</span></p>
         <figure class="rc-quote">
           <figcaption>${t("d_says")}</figcaption>
           <blockquote>“${esc(r.original_text)}”</blockquote>
@@ -283,7 +284,6 @@ function renderDetail() {
             <ol class="rc-steps">${instructionsFor(r.incident.protocols, lang).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
           </div>
         </section>
-        <footer class="rc-foot">📍 ${loc} <span class="mono muted">· ${esc(r.report_id)}</span></footer>
       </article>`;
     }).join("")}
     <form method="dialog"><button class="btn big">${t("d_close")}</button></form>`;

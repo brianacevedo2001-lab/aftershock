@@ -124,8 +124,8 @@ th.sort-desc .sort-btn::after { content: "▼"; opacity: 1; font-size: .7em; }
 .rc-steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: .35rem; }
 .rc-steps li { counter-increment: s; display: grid; grid-template-columns: 1.6rem 1fr; gap: .5rem; align-items: start; font-size: .9rem; }
 .rc-steps li::before { content: counter(s); width: 1.5rem; height: 1.5rem; border-radius: 7px; display: grid; place-items: center; font-weight: 800; font-size: .75rem; background: #232a33; }
-.rc-foot { padding: .6rem 1rem; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
-.rc-foot a { color: var(--accent); }
+.rc-loc { margin: 0; padding: .55rem 1rem; border-bottom: 1px solid var(--line); font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+.rc-loc a { color: var(--accent); }
 
 @media (max-width: 900px) {
   .dash-grid { grid-template-columns: 1fr; }
