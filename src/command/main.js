@@ -649,6 +649,7 @@ $("#view-seg").addEventListener("click", (e) => {
 });
 
 let boardIntro = true;
+const lastCol = new Map(); // case id → column it was drawn in
 const STATUS_COLOR = { new: "#f43f5e", acknowledged: "#f59e0b", dispatched: "#38bdf8", resolved: "#10b981" };
 function renderBoard(list) {
   const board = $("#board");
@@ -657,7 +658,13 @@ function renderBoard(list) {
   const before = new Map([...board.querySelectorAll(".bcard")].map((el) => [el.dataset.case, el.getBoundingClientRect()]));
   const now = Date.now();
   const byStatus = Object.fromEntries(STATUS_FLOW.map((s) => [s, []]));
-  for (const c of list) byStatus[statusOf(c)].push(c);
+  for (const c of list) {
+    const st = statusOf(c);
+    // A card that changes column (drag, ‹ ›, its own status buttons or another responder) folds back up.
+    if (lastCol.has(c.id) && lastCol.get(c.id) !== st) openRows.delete(rowKey("case", c.id));
+    lastCol.set(c.id, st);
+    byStatus[st].push(c);
+  }
   const card = (c, st) => {
     const tri = effectiveTriage(c.lead);
     const open = openRows.has(rowKey("case", c.id));
