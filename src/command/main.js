@@ -476,38 +476,37 @@ function render() {
   justExpanded = justOpened = null;
 }
 
-// Detail unfolded inside the table, under the row: status · citizen's words · AI triage · instructions.
+// Detail unfolded inside the table, under the row: a status bar, then three aligned panels with the same anatomy
+// (title · content): citizen report, AI triage, instructions. Nothing repeats what the row already shows.
 function detailRow(kind, c, r) {
   const key = rowKey(kind, kind === "case" ? c.id : r.report_id);
   const tri = effectiveTriage(r);
   const st = kind === "case" ? statusOf(c) : repStatus(r);
-  const loc = r.location?.lat != null
-    ? `${r.location.lat}, ${r.location.lng} <span class="muted">±${r.location.accuracy_m} m</span> · <a href="https://www.google.com/maps?q=${r.location.lat},${r.location.lng}" target="_blank" rel="noopener">${t("d_open_map")}</a>`
-    : t("d_no_gps");
   const tag = (txt, cls = "") => `<span class="tag ${cls}">${esc(txt)}</span>`;
   const conf = typeof tri.confidence === "number" ? `${Math.round(tri.confidence * (tri.confidence <= 1 ? 100 : 1))}%` : "—";
   const risks = (tri.secondary_risks ?? []).map((k) => tag(t("type")[k] ?? k));
   const res = (tri.resources_needed ?? []).map((k) => tag(t("res")[k] ?? k, "res"));
   const steps = instructionsFor(r.incident.protocols, lang);
+  const gps = r.location?.lat != null;
+  const panel = (i, title, body) => `<section class="dr-panel" style="--i:${i}"><h4 class="dr-title">${title}</h4>${body}</section>`;
   const cls = `detail-row${justOpened === key ? " enter" : ""}${closing === key ? " leave" : ""}`;
   return `<tr class="${cls}" data-key="${esc(key)}"><td colspan="9"><div class="dr"><div class="dr-in">
     <div class="dr-bar">
-      <span class="dr-kicker">${kind === "case" && c.count > 1 ? t("d_case_head")(c.count) : `${esc(r.emergency_code)} · ${esc(r.timestamp.replace("T", " ").slice(5, 16))}`}</span>
+      <span class="dr-label">${t("d_status_l")}</span>
       <div class="dw-status" role="group" aria-label="${t("d_set_status")}" style="--s:${STATUS_FLOW.indexOf(st)}"><span class="seg-ink" aria-hidden="true"></span>
         ${STATUS_FLOW.map((s) => `<button type="button" data-status="${s}" data-key="${esc(key)}" aria-pressed="${s === st}">${t("status")[s]}</button>`).join("")}
       </div>
       <span class="dr-msg" role="status"></span>
+      ${kind === "case" && c.count > 1 ? `<span class="dr-note">${t("d_case_head")(c.count)}</span>` : ""}
     </div>
     <div class="dr-grid">
-      <div class="dr-col" style="--i:0">
-        <p class="rc-loc"><span class="pin" aria-hidden="true">📍</span>${loc}</p>
-        <figure class="rc-quote">
-          <figcaption>${kind === "case" && c.count > 1 ? `${t("d_says")} · ${t("d_lead")}` : t("d_says")}</figcaption>
-          <blockquote>“${esc(r.original_text)}”</blockquote>
-          <p class="rc-who">${esc(r.reporter?.name)} · ${esc(r.reporter?.document)}${r.reporter?.phone ? ` · ${esc(r.reporter.phone)}` : ""} · <span class="src-tag src-${r.processed_by}">${t("src")[r.processed_by]}</span></p>
-        </figure>
-      </div>
-      <div class="dr-col" style="--i:1">
+      ${panel(0, kind === "case" && c.count > 1 ? `${t("d_sec_citizen")} · ${t("d_lead")}` : t("d_sec_citizen"), `
+        <blockquote class="dr-quote">“${esc(r.original_text)}”</blockquote>
+        <dl class="dr-facts">
+          <div><dt>${t("d_reporter_l")}</dt><dd>${esc(r.reporter?.name)} <span class="muted">· ${esc(r.reporter?.document)}${r.reporter?.phone ? ` · ${esc(r.reporter.phone)}` : ""}</span></dd></div>
+          <div><dt>${t("d_location")}</dt><dd>${gps ? `<span class="mono">${r.location.lat}, ${r.location.lng}</span> <span class="muted">±${r.location.accuracy_m} m</span> · <a href="https://www.google.com/maps?q=${r.location.lat},${r.location.lng}" target="_blank" rel="noopener">${t("d_open_map")}</a>` : `<span class="muted">${t("d_no_gps")}</span>`}</dd></div>
+        </dl>`)}
+      ${panel(1, t("d_sec_ai"), `
         <dl class="rc-params">
           <div><dt>${t("d_severity")}</dt><dd><span class="sev-dot" style="--c:${SEV_COLOR[tri.severity]}"></span>${t("sev")[tri.severity]}</dd></div>
           <div><dt>${t("d_people")}</dt><dd>${kind === "case" ? peopleOf(c) : (tri.people_affected ?? r.guided_form?.people ?? "—")}</dd></div>
@@ -516,14 +515,14 @@ function detailRow(kind, c, r) {
           <div><dt>${t("d_explosion")}</dt><dd class="${tri.explosion_risk ? "warn-txt" : ""}">${tri.explosion_risk ? t("yes") : t("no")}</dd></div>
           <div><dt>${t("d_confidence")}</dt><dd>${conf}</dd></div>
         </dl>
-        ${risks.length || res.length ? `<div class="rc-tags">${res.join("")}${risks.length ? `<span class="rc-tags-sep" aria-hidden="true"></span>${risks.join("")}` : ""}</div>` : ""}
-        ${tri.summary_en ? `<p class="rc-summary"><b>${t("d_summary")}</b> ${esc(tri.summary_en)}</p>` : ""}
-      </div>
-      <div class="dr-col" style="--i:2">
-        ${steps.length ? `<p class="rc-sub">${t("d_protocols")}</p><ol class="rc-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
-        <p class="rc-id mono">${esc(r.report_id)}</p>
-      </div>
+        <dl class="dr-facts">
+          <div><dt>${t("d_resources")}</dt><dd class="tags">${res.join("") || "—"}</dd></div>
+          <div><dt>${t("d_risks")}</dt><dd class="tags">${risks.join("") || "—"}</dd></div>
+        </dl>
+        ${tri.summary_en ? `<p class="dr-summary">${esc(tri.summary_en)}</p>` : ""}`)}
+      ${panel(2, t("d_sec_steps"), steps.length ? `<ol class="rc-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="muted">—</p>`)}
     </div>
+    <p class="dr-meta mono"><span>${esc(r.report_id)}</span><span>${t("d_engine")}: ${t("src")[r.processed_by]}${r.cloud_triage ? ` · ☁ ${t("d_cloud")}` : ""}</span><span>${esc(r.timestamp.replace("T", " ").slice(0, 16))}</span></p>
   </div></div></td></tr>`;
 }
 
