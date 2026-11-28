@@ -591,3 +591,13 @@ details[open] .chev { transform: rotate(-135deg); }
 .bd-steps .rc-steps li { font-size: .74rem; grid-template-columns: 1.1rem 1fr; gap: .35rem; }
 .bd-steps .rc-steps li::before { width: 1.1rem; height: 1.1rem; font-size: .6rem; }
 .bd .bc-reports { margin: 0; padding-top: .45rem; }
+
+/* individual reports inside a card: each one moves on its own (‹ › or drag the row) */
+.bc-reports li { grid-template-columns: auto minmax(0, 1fr) auto auto; padding: .15rem .2rem; border-radius: 7px; cursor: grab; transition: background-color .15s, opacity .15s; }
+.bc-reports li:hover { background: rgba(255, 255, 255, .04); }
+.bc-reports li.dragging { opacity: .4; }
+.bc-r-move { display: inline-flex; align-items: center; gap: 2px; }
+.bc-r-move button { width: 18px; height: 20px; padding: 0; border-radius: 5px; border: 1px solid var(--border); background: rgba(255, 255, 255, .04); color: var(--ink-2); font-weight: 800; font-size: .72rem; line-height: 1; cursor: pointer; }
+.bc-r-move button:hover:not(:disabled) { color: #fff; border-color: var(--accent); background: rgba(56, 189, 248, .15); }
+.bc-r-move button:disabled { opacity: .25; cursor: default; }
+.bc-r-move .st { min-width: 4.6rem; text-align: center; }

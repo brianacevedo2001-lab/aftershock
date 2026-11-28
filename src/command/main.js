@@ -574,6 +574,13 @@ function openDetail({ kind, id }) {
 }
 
 function onCasesClick(e) {
+  const mr = e.target.closest("[data-move-r]");
+  if (mr) {
+    const r = reports.find((x) => x.report_id === mr.dataset.moveR);
+    const k = r ? STATUS_FLOW.indexOf(repStatus(r)) + Number(mr.dataset.dir) : -1;
+    if (r && k >= 0 && k < STATUS_FLOW.length) setStatus([r], STATUS_FLOW[k]);
+    return;
+  }
   const mv = e.target.closest("[data-move]");
   if (mv) {
     const c = clusters.find((x) => x.id === mv.dataset.move);
@@ -728,13 +735,27 @@ function cardDetail(c) {
     </div>
     ${(tri.resources_needed ?? []).length ? `<div class="bd-tags">${tri.resources_needed.map((k) => `<span class="tag res">${esc(t("res")[k] ?? k)}</span>`).join("")}</div>` : ""}
     ${steps.length ? `<details class="bd-steps"><summary>${t("d_sec_steps")} <span class="mono">(${steps.length})</span></summary><ol class="rc-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></details>` : ""}
-    ${c.count > 1 ? `<ol class="bc-reports">${byNewest(c).map((x) => `<li><span class="sev-dot" style="--c:${SEV_COLOR[effectiveTriage(x).severity]}"></span><span class="bc-r-txt">“${esc(x.original_text)}”</span><span class="st st-${repStatus(x)}">${t("status")[repStatus(x)]}</span><span class="mono muted">${esc(x.timestamp.slice(11, 16))}</span></li>`).join("")}</ol>` : ""}
+    ${c.count > 1 ? `<ol class="bc-reports">${byNewest(c).map((x) => {
+      const k = STATUS_FLOW.indexOf(repStatus(x));
+      // each report moves on its own: ‹ › or drag the row onto another column
+      return `<li draggable="true" data-rid="${esc(x.report_id)}" title="${esc(x.original_text)}"><span class="sev-dot" style="--c:${SEV_COLOR[effectiveTriage(x).severity]}"></span><span class="bc-r-txt">“${esc(x.original_text)}”</span>
+        <span class="bc-r-move"><button type="button" data-move-r="${esc(x.report_id)}" data-dir="-1" aria-label="${t("b_prev")}" ${k === 0 ? "disabled" : ""}>‹</button><span class="st st-${repStatus(x)}">${t("status_short")[repStatus(x)]}</span><button type="button" data-move-r="${esc(x.report_id)}" data-dir="1" aria-label="${t("b_next")}" ${k === STATUS_FLOW.length - 1 ? "disabled" : ""}>›</button></span>
+        <span class="mono muted">${esc(x.timestamp.slice(11, 16))}</span></li>`;
+    }).join("")}</ol>` : ""}
   </div></div></div>`;
 }
 
 // drag a card to another column to change the status of every report in the case
-let dragId = null;
+let dragId = null, dragRid = null;
 $("#board").addEventListener("dragstart", (e) => {
+  const row = e.target.closest?.(".bc-reports li[data-rid]");
+  if (row) {
+    dragRid = row.dataset.rid;
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", dragRid);
+    requestAnimationFrame(() => row.classList.add("dragging"));
+    return;
+  }
   const el = e.target.closest?.(".bcard");
   if (!el || e.target.closest(".bc-detail")) return;
   dragId = el.dataset.case;
@@ -743,20 +764,25 @@ $("#board").addEventListener("dragstart", (e) => {
   requestAnimationFrame(() => el.classList.add("dragging"));
 });
 $("#board").addEventListener("dragend", () => {
-  dragId = null;
+  dragId = dragRid = null;
   $("#board").querySelectorAll(".dragging, .drop-over").forEach((el) => el.classList.remove("dragging", "drop-over"));
 });
 $("#board").addEventListener("dragover", (e) => {
   const col = e.target.closest(".bcol");
-  if (!col || !dragId) return;
+  if (!col || !(dragId || dragRid)) return;
   e.preventDefault();
   $("#board").querySelectorAll(".drop-over").forEach((x) => x !== col && x.classList.remove("drop-over"));
   col.classList.add("drop-over");
 });
 $("#board").addEventListener("drop", (e) => {
   const col = e.target.closest(".bcol");
-  if (!col || !dragId) return;
+  if (!col || !(dragId || dragRid)) return;
   e.preventDefault();
+  if (dragRid) {
+    const r = reports.find((x) => x.report_id === dragRid);
+    if (r && repStatus(r) !== col.dataset.col) setStatus([r], col.dataset.col);
+    return;
+  }
   const c = clusters.find((x) => x.id === dragId);
   if (c && statusOf(c) !== col.dataset.col) setStatus(c.reports, col.dataset.col);
 });
