@@ -291,7 +291,7 @@ function renderMap(list) {
     const st = statusOf(c);
     const size = 16 + Math.min(c.count, 8) * 4;
     const hot = st !== "resolved" && (c.severity === "RED" || c.severity === "ORANGE");
-    const cls = `mk${hot ? " hot" : ""}${st === "resolved" ? " done" : ""}${sel && (sel.id === c.id || c.reports.some((r) => r.report_id === sel.id)) ? " sel" : ""}`;
+    const cls = `mk${hot ? " hot" : ""}${st === "resolved" ? " done" : ""}${openRows.has(rowKey("case", c.id)) || c.reports.some((r) => openRows.has(rowKey("report", r.report_id))) ? " sel" : ""}`;
     L.marker([c.center.lat, c.center.lng], {
       icon: L.divIcon({ className: "mk-wrap", iconSize: [size, size],
         html: `<span class="${cls}" style="--c:${SEV_COLOR[c.severity]};--s:${size}px"><i></i><b>${c.count > 1 ? c.count : ""}</b></span>` }),
@@ -415,7 +415,10 @@ if (matchMedia("(pointer: fine)").matches) {
 }
 
 const expanded = new Set(); // cases whose reports are listed one by one in the table
-let justExpanded = null;
+const openRows = new Set();  // detail rows unfolded under their row: "case:<id>" / "report:<id>"
+let justExpanded = null, justOpened = null, closing = null;
+const rowKey = (kind, id) => `${kind}:${id}`;
+
 function render() {
   if ($("#dash").hidden) return;
   renderStats();
@@ -426,6 +429,10 @@ function render() {
   renderCharts();
   const page = pager.slice(sorter.apply(filtered));
   const fmtTime = (iso) => iso.replace("T", " ").slice(5, 16);
+  const viewBtn = (kind, id, ghost = "") => {
+    const on = openRows.has(rowKey(kind, id));
+    return `<button class="btn small ${ghost}" data-toggle="${kind}" data-id="${esc(id)}" aria-expanded="${on}" aria-pressed="${on}">${t(on ? "hide" : "view")}</button>`;
+  };
   const caseRow = (c) => {
     const tri = effectiveTriage(c.lead);
     const st = statusOf(c);
@@ -433,8 +440,8 @@ function render() {
     const count = c.count > 1
       ? `<button type="button" class="xp" data-xp="${esc(c.id)}" aria-expanded="${exp}" title="${t(exp ? "xp_hide" : "xp_show")}" aria-label="${t(exp ? "xp_hide" : "xp_show")}"><span class="mono">${c.count}</span><span class="chev" aria-hidden="true"></span></button>`
       : c.count;
-    return `<tr class="case-row${exp ? " expanded" : ""}">
-        <td><button class="btn small" data-open="${esc(c.id)}">${t("view")}</button></td>
+    return `<tr class="case-row${exp ? " expanded" : ""}${openRows.has(rowKey("case", c.id)) ? " is-open" : ""}">
+        <td>${viewBtn("case", c.id)}</td>
         <td><span class="sev-dot" style="--c:${SEV_COLOR[c.severity]}"></span>${t("sev")[c.severity]}</td>
         <td class="mono">${esc(c.lead.emergency_code)}</td>
         <td>${t("type")[tri.primary_incident]}</td>
@@ -443,13 +450,13 @@ function render() {
         <td><span class="st st-${st}">${t("status")[st]}</span></td>
         <td><span class="src-tag src-${sourceOf(c)}">${t("src")[sourceOf(c)]}</span>${c.lead.cloud_triage ? " ☁" : ""}</td>
         <td class="mono">${fmtTime(c.latest)}</td>
-      </tr>`;
+      </tr>` + (openRows.has(rowKey("case", c.id)) ? detailRow("case", c, byNewest(c)[0]) : "");
   };
   const reportRow = (r, k, list, c) => {
     const tri = effectiveTriage(r);
     const st = repStatus(r);
-    return `<tr class="sub-row${k === list.length - 1 ? " last" : ""}${justExpanded === c.id ? " enter" : ""}" style="--i:${k}">
-        <td><button class="btn small ghost" data-open-r="${esc(r.report_id)}">${t("view")}</button></td>
+    return `<tr class="sub-row${k === list.length - 1 ? " last" : ""}${justExpanded === c.id ? " enter" : ""}${openRows.has(rowKey("report", r.report_id)) ? " is-open" : ""}" style="--i:${k}">
+        <td>${viewBtn("report", r.report_id, "ghost")}</td>
         <td><span class="tree" aria-hidden="true"></span><span class="sev-dot" style="--c:${SEV_COLOR[tri.severity]}"></span>${t("sev")[tri.severity]}</td>
         <td class="mono">${esc(r.emergency_code)}</td>
         <td class="sub-txt" title="${esc(r.original_text)}">“${esc(r.original_text)}”</td>
@@ -458,88 +465,22 @@ function render() {
         <td><span class="st st-${st}">${t("status")[st]}</span></td>
         <td><span class="src-tag src-${r.processed_by}">${t("src")[r.processed_by]}</span>${r.cloud_triage ? " ☁" : ""}</td>
         <td class="mono">${fmtTime(r.timestamp)}</td>
-      </tr>`;
+      </tr>` + (openRows.has(rowKey("report", r.report_id)) ? detailRow("report", c, r) : "");
   };
+  // keep the status messages ("Status updated") across live re-renders
+  const msgs = Object.fromEntries([...document.querySelectorAll(".detail-row")].map((tr) => [tr.dataset.key, tr.querySelector(".dr-msg")?.textContent ?? ""]));
   $("#cases-body").innerHTML = page.length
     ? page.map((c) => caseRow(c) + (expanded.has(c.id) ? byNewest(c).map((r, k, list) => reportRow(r, k, list, c)).join("") : "")).join("")
     : `<tr><td colspan="9" class="empty">${clusters.length ? t("none") : t("no_data")}</td></tr>`;
-  justExpanded = null;
-  if (sel) renderDetail();
-  else markOpenRow();
+  document.querySelectorAll(".detail-row").forEach((tr) => { const m = tr.querySelector(".dr-msg"); if (m && msgs[tr.dataset.key]) m.textContent = msgs[tr.dataset.key]; });
+  justExpanded = justOpened = null;
 }
-$("#cases-body").addEventListener("click", (e) => {
-  const xp = e.target.closest("[data-xp]");
-  if (xp) {
-    const id = xp.dataset.xp;
-    if (expanded.has(id)) expanded.delete(id); else { expanded.add(id); justExpanded = id; }
-    return render();
-  }
-  const b = e.target.closest("[data-open]");
-  if (b) return openDetail({ kind: "case", id: b.dataset.open });
-  const r = e.target.closest("[data-open-r]");
-  if (r) openDetail({ kind: "report", id: r.dataset.openR });
-});
 
-// ---------- detail: side panel (aside) that slides in; the table and map stay usable next to it ----------
-// sel = { kind: "case", id: <case id> } shows every report of the case and moves them together;
-// sel = { kind: "report", id: <report id> } handles one report on its own, with ‹ › to walk the case.
-let sel = null, shownKey = null, opener = null;
-const drawer = $("#detail"), scrim = $("#scrim");
-
-function openDetail(next) {
-  // "Ver" on the row that is already open closes the panel (toggle).
-  if (!drawer.hidden && sel?.kind === next.kind && sel?.id === next.id) { closeDetail(); return; }
-  if (drawer.hidden) opener = document.activeElement;
-  sel = next;
-  renderDetail();
-  if (drawer.hidden) {
-    drawer.hidden = false; scrim.hidden = false;
-    document.body.classList.add("aside-open");
-    requestAnimationFrame(() => requestAnimationFrame(() => { drawer.classList.add("in"); scrim.classList.add("in"); }));
-    drawer.focus({ preventScroll: true });
-  }
-}
-function closeDetail() {
-  if (drawer.hidden) return;
-  sel = shownKey = null;
-  drawer.classList.remove("in"); scrim.classList.remove("in");
-  document.body.classList.remove("aside-open");
-  const done = () => { if (!drawer.classList.contains("in")) { drawer.hidden = true; scrim.hidden = true; } };
-  reduceMotion.matches ? done() : drawer.addEventListener("transitionend", done, { once: true });
-  markOpenRow();
-  opener?.focus?.({ preventScroll: true });
-}
-$("#d-close").addEventListener("click", closeDetail);
-scrim.addEventListener("click", closeDetail);
-addEventListener("keydown", (e) => {
-  if (drawer.hidden) return;
-  if (e.key === "Escape") closeDetail();
-  if (sel?.kind === "report" && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.target.closest("input, select, textarea")) step(e.key === "ArrowRight" ? 1 : -1);
-});
-function markOpenRow() {
-  const attr = sel?.kind === "report" ? "data-open-r" : "data-open";
-  $("#cases-body").querySelectorAll("tr").forEach((tr) => {
-    const on = Boolean(sel) && tr.querySelector(`[${attr}="${CSS.escape(sel.id)}"]`) != null;
-    tr.classList.toggle("is-open", on);
-    const b = tr.querySelector("[data-open], [data-open-r]");
-    b?.setAttribute("aria-pressed", String(on));
-    if (b) b.textContent = t(on ? "hide" : "view");
-  });
-}
-let navDir = 0;
-function step(dir) {
-  const c = clusters.find((x) => x.reports.some((r) => r.report_id === sel.id));
-  if (!c) return;
-  const list = byNewest(c);
-  const k = list.findIndex((r) => r.report_id === sel.id);
-  navDir = dir;
-  openDetail({ kind: "report", id: list[(k + dir + list.length) % list.length].report_id });
-}
-$("#d-prev").addEventListener("click", () => step(-1));
-$("#d-next").addEventListener("click", () => step(1));
-
-function reportCard(r, i, total) {
+// Detail unfolded inside the table, under the row: status · citizen's words · AI triage · instructions.
+function detailRow(kind, c, r) {
+  const key = rowKey(kind, kind === "case" ? c.id : r.report_id);
   const tri = effectiveTriage(r);
+  const st = kind === "case" ? statusOf(c) : repStatus(r);
   const loc = r.location?.lat != null
     ? `${r.location.lat}, ${r.location.lng} <span class="muted">±${r.location.accuracy_m} m</span> · <a href="https://www.google.com/maps?q=${r.location.lat},${r.location.lng}" target="_blank" rel="noopener">${t("d_open_map")}</a>`
     : t("d_no_gps");
@@ -548,87 +489,92 @@ function reportCard(r, i, total) {
   const risks = (tri.secondary_risks ?? []).map((k) => tag(t("type")[k] ?? k));
   const res = (tri.resources_needed ?? []).map((k) => tag(t("res")[k] ?? k, "res"));
   const steps = instructionsFor(r.incident.protocols, lang);
-  const time = esc(r.timestamp.replace("T", " ").slice(5, 16));
-  const body = `
-      <p class="rc-loc"><span class="pin" aria-hidden="true">📍</span>${loc}</p>
-      <figure class="rc-quote">
-        <figcaption>${t("d_says")}</figcaption>
-        <blockquote>“${esc(r.original_text)}”</blockquote>
-        <p class="rc-who">${esc(r.reporter?.name)} · ${esc(r.reporter?.document)}${r.reporter?.phone ? ` · ${esc(r.reporter.phone)}` : ""}</p>
-      </figure>
-      <dl class="rc-params">
-        <div><dt>${t("d_severity")}</dt><dd><span class="sev-dot" style="--c:${SEV_COLOR[tri.severity]}"></span>${t("sev")[tri.severity]}</dd></div>
-        <div><dt>${t("d_people")}</dt><dd>${tri.people_affected ?? r.guided_form?.people ?? "—"}</dd></div>
-        <div><dt>${t("d_victim")}</dt><dd>${t("victim")[tri.victim_status] ?? "—"}</dd></div>
-        <div><dt>${t("d_incident")}</dt><dd>${t("type")[tri.primary_incident] ?? esc(tri.primary_incident)}</dd></div>
-        <div><dt>${t("d_explosion")}</dt><dd class="${tri.explosion_risk ? "warn-txt" : ""}">${tri.explosion_risk ? t("yes") : t("no")}</dd></div>
-        <div><dt>${t("d_confidence")}</dt><dd>${conf}</dd></div>
-      </dl>
-      ${risks.length || res.length ? `<div class="rc-tags">${res.join("")}${risks.length ? `<span class="rc-tags-sep" aria-hidden="true"></span>${risks.join("")}` : ""}</div>` : ""}
-      ${tri.summary_en ? `<p class="rc-summary"><b>${t("d_summary")}</b> ${esc(tri.summary_en)}</p>` : ""}
-      ${steps.length ? `<p class="rc-sub">${t("d_protocols")}</p><ol class="rc-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
-      <p class="rc-id mono">${esc(r.report_id)}</p>`;
-  const head = `<span class="mono rc-code">${esc(r.emergency_code)}</span>
-      <span class="src-tag src-${r.processed_by}">${t("src")[r.processed_by]}</span>${r.cloud_triage ? `<span class="src-tag src-in_cloud">☁</span>` : ""}
-      <span class="rc-time mono">${time}</span>`;
-  if (total === 1) return `<article class="rep-card" style="--i:${i}"><header class="rc-head">${head}</header>${body}</article>`;
-  // Several reports of the same incident: each one folds, the newest opens first.
-  return `<details class="rep-card" style="--i:${i}" data-rid="${esc(r.report_id)}" ${i === 0 ? "open" : ""}>
-      <summary class="rc-head">${head}<span class="chev" aria-hidden="true"></span><span class="rc-snip">“${esc(r.original_text)}”</span></summary>
-      <div class="rc-inner">${body}</div></details>`;
+  const cls = `detail-row${justOpened === key ? " enter" : ""}${closing === key ? " leave" : ""}`;
+  return `<tr class="${cls}" data-key="${esc(key)}"><td colspan="9"><div class="dr"><div class="dr-in">
+    <div class="dr-bar">
+      <span class="dr-kicker">${kind === "case" && c.count > 1 ? t("d_case_head")(c.count) : `${esc(r.emergency_code)} · ${esc(r.timestamp.replace("T", " ").slice(5, 16))}`}</span>
+      <div class="dw-status" role="group" aria-label="${t("d_set_status")}" style="--s:${STATUS_FLOW.indexOf(st)}"><span class="seg-ink" aria-hidden="true"></span>
+        ${STATUS_FLOW.map((s) => `<button type="button" data-status="${s}" data-key="${esc(key)}" aria-pressed="${s === st}">${t("status")[s]}</button>`).join("")}
+      </div>
+      <span class="dr-msg" role="status"></span>
+    </div>
+    <div class="dr-grid">
+      <div class="dr-col" style="--i:0">
+        <p class="rc-loc"><span class="pin" aria-hidden="true">📍</span>${loc}</p>
+        <figure class="rc-quote">
+          <figcaption>${kind === "case" && c.count > 1 ? `${t("d_says")} · ${t("d_lead")}` : t("d_says")}</figcaption>
+          <blockquote>“${esc(r.original_text)}”</blockquote>
+          <p class="rc-who">${esc(r.reporter?.name)} · ${esc(r.reporter?.document)}${r.reporter?.phone ? ` · ${esc(r.reporter.phone)}` : ""} · <span class="src-tag src-${r.processed_by}">${t("src")[r.processed_by]}</span></p>
+        </figure>
+      </div>
+      <div class="dr-col" style="--i:1">
+        <dl class="rc-params">
+          <div><dt>${t("d_severity")}</dt><dd><span class="sev-dot" style="--c:${SEV_COLOR[tri.severity]}"></span>${t("sev")[tri.severity]}</dd></div>
+          <div><dt>${t("d_people")}</dt><dd>${kind === "case" ? peopleOf(c) : (tri.people_affected ?? r.guided_form?.people ?? "—")}</dd></div>
+          <div><dt>${t("d_victim")}</dt><dd>${t("victim")[tri.victim_status] ?? "—"}</dd></div>
+          <div><dt>${t("d_incident")}</dt><dd>${t("type")[tri.primary_incident] ?? esc(tri.primary_incident)}</dd></div>
+          <div><dt>${t("d_explosion")}</dt><dd class="${tri.explosion_risk ? "warn-txt" : ""}">${tri.explosion_risk ? t("yes") : t("no")}</dd></div>
+          <div><dt>${t("d_confidence")}</dt><dd>${conf}</dd></div>
+        </dl>
+        ${risks.length || res.length ? `<div class="rc-tags">${res.join("")}${risks.length ? `<span class="rc-tags-sep" aria-hidden="true"></span>${risks.join("")}` : ""}</div>` : ""}
+        ${tri.summary_en ? `<p class="rc-summary"><b>${t("d_summary")}</b> ${esc(tri.summary_en)}</p>` : ""}
+      </div>
+      <div class="dr-col" style="--i:2">
+        ${steps.length ? `<p class="rc-sub">${t("d_protocols")}</p><ol class="rc-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+        <p class="rc-id mono">${esc(r.report_id)}</p>
+      </div>
+    </div>
+  </div></div></td></tr>`;
 }
 
-function renderDetail() {
-  const c = sel.kind === "case"
-    ? clusters.find((x) => x.id === sel.id)
-    : clusters.find((x) => x.reports.some((r) => r.report_id === sel.id));
-  if (!c) { closeDetail(); return; }
-  const list = byNewest(c);
-  const one = sel.kind === "report" ? list.find((r) => r.report_id === sel.id) : null;
-  const key = `${sel.kind}:${sel.id}`;
-  const fresh = shownKey !== key; // another case/report: animate in; a live update: keep scroll and folds
-  const st = one ? repStatus(one) : statusOf(c);
-  const tri = effectiveTriage(one ?? c.lead);
-  const sev = one ? tri.severity : c.severity;
-  $("#dw-head").className = `dw-head sev-${sev}`;
-  $("#d-kicker").textContent = one
-    ? `${t("d_report_of")(list.indexOf(one) + 1, list.length)} · ${t("type")[tri.primary_incident]}`
-    : `${t("sev")[c.severity]} · ${t("type")[tri.primary_incident]} · ${c.count} ${t("noun_reports")[c.count === 1 ? 0 : 1]}`;
-  $("#d-title").textContent = (one ?? c.lead).emergency_code;
-  $("#d-close").setAttribute("aria-label", t("d_close"));
-  $("#d-nav").hidden = !one || list.length < 2;
-  $("#d-pos").textContent = one ? `${list.indexOf(one) + 1}/${list.length}` : "";
-  $("#d-prev").setAttribute("aria-label", t("d_prev"));
-  $("#d-next").setAttribute("aria-label", t("d_next"));
-  $("#d-status").setAttribute("aria-label", t("d_set_status"));
-  $("#d-status").title = one ? "" : t("d_case_note");
-  $("#d-status").style.setProperty("--s", STATUS_FLOW.indexOf(st));
-  $("#d-status").innerHTML = `<span class="seg-ink" aria-hidden="true"></span>` + STATUS_FLOW.map((s) =>
-    `<button type="button" data-status="${s}" aria-pressed="${s === st}">${t("status")[s]}</button>`).join("");
-  const body = $("#detail-body");
-  const keepOpen = new Set([...body.querySelectorAll("details[open]")].map((d) => d.dataset.rid));
-  const scroll = body.scrollTop;
-  body.innerHTML = (one ? [one] : list).map((r, i, arr) => reportCard(r, i, arr.length)).join("")
-    + (one && list.length > 1 ? `<button type="button" class="btn small dw-case" id="d-case">${t("d_whole_case")} (${list.length})</button>` : "");
-  $("#d-case")?.addEventListener("click", () => openDetail({ kind: "case", id: c.id }));
-  if (fresh) {
-    $("#d-msg").textContent = "";
-    body.scrollTop = 0;
-    drawer.classList.remove("swap", "go-next", "go-prev"); void drawer.offsetWidth;
-    drawer.classList.add("swap", navDir > 0 ? "go-next" : navDir < 0 ? "go-prev" : "swap");
-  } else {
-    body.querySelectorAll("details").forEach((d) => (d.open = keepOpen.has(d.dataset.rid)));
-    body.scrollTop = scroll;
+function toggleRow(kind, id) {
+  const key = rowKey(kind, id);
+  if (openRows.has(key)) {
+    // fold it away, then drop it
+    if (reduceMotion.matches) { openRows.delete(key); return render(); }
+    closing = key;
+    const tr = document.querySelector(`.detail-row[data-key="${CSS.escape(key)}"]`);
+    if (!tr) { openRows.delete(key); closing = null; return render(); }
+    tr.classList.add("leave");
+    setTimeout(() => { openRows.delete(key); if (closing === key) closing = null; render(); }, 320);
+    return;
   }
-  navDir = 0;
-  shownKey = key;
-  $("#d-status").querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => setStatus(one ? [one] : c.reports, b.dataset.status)));
-  if (one && !expanded.has(c.id)) { expanded.add(c.id); render(); return; } // show the report's row in the table
-  markOpenRow();
+  openRows.add(key);
+  justOpened = key;
+  if (kind === "report") {
+    const c = clusters.find((x) => x.reports.some((r) => r.report_id === id));
+    if (c) expanded.add(c.id);
+  }
+  render();
+}
+// From the map: unfold the case in the table and bring it into view.
+function openDetail({ kind, id }) {
+  if (!openRows.has(rowKey(kind, id))) toggleRow(kind, id);
+  document.querySelector(`.detail-row[data-key="${CSS.escape(rowKey(kind, id))}"]`)?.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "center" });
 }
 
-async function setStatus(list, status) {
-  $("#d-status").style.setProperty("--s", STATUS_FLOW.indexOf(status));
+$("#cases-body").addEventListener("click", (e) => {
+  const xp = e.target.closest("[data-xp]");
+  if (xp) {
+    const id = xp.dataset.xp;
+    if (expanded.has(id)) expanded.delete(id); else { expanded.add(id); justExpanded = id; }
+    return render();
+  }
+  const v = e.target.closest("[data-toggle]");
+  if (v) return toggleRow(v.dataset.toggle, v.dataset.id);
+  const s = e.target.closest("[data-status]");
+  if (s) {
+    const [kind, id] = [s.dataset.key.slice(0, s.dataset.key.indexOf(":")), s.dataset.key.slice(s.dataset.key.indexOf(":") + 1)];
+    const c = kind === "case" ? clusters.find((x) => x.id === id) : null;
+    const list = c ? c.reports : reports.filter((r) => r.report_id === id);
+    const seg = s.closest(".dw-status");
+    seg.style.setProperty("--s", STATUS_FLOW.indexOf(s.dataset.status));
+    seg.querySelectorAll("[data-status]").forEach((b) => b.setAttribute("aria-pressed", String(b === s)));
+    setStatus(list, s.dataset.status, s.closest(".detail-row").querySelector(".dr-msg"));
+  }
+});
+
+async function setStatus(list, status, msg) {
   // Responders may only touch triage fields (see firestore.rules). A case moves all its reports; a report moves alone.
   const batch = writeBatch(db);
   for (const r of list) {
@@ -636,10 +582,11 @@ async function setStatus(list, status) {
   }
   try {
     await batch.commit();
-    $("#d-msg") && ($("#d-msg").textContent = t("d_saved"));
+    const m = document.querySelector(`.detail-row[data-key="${CSS.escape(msg?.closest(".detail-row")?.dataset.key ?? "")}"] .dr-msg`) ?? msg;
+    if (m) m.textContent = t("d_saved");
   } catch (e) {
     console.error(e);
-    $("#d-msg") && ($("#d-msg").textContent = t("d_err"));
+    if (msg) msg.textContent = t("d_err");
   }
 }
 
