@@ -52,3 +52,6 @@ test-results/
 
 # Android App Check debug token (secret, local only)
 android/app/src/main/res/values/appcheck_debug.xml
+
+# internal video script (local)
+GUION_VIDEO.md
