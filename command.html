@@ -88,7 +88,12 @@
     </section>
     <section class="card table-card">
       <p class="eyebrow tc-eyebrow"><i class="eyebrow-dot"></i><span id="eb-cases"></span></p>
-      <h2 id="cases-title"></h2>
+      <div class="tc-head">
+        <h2 id="cases-title"></h2>
+        <div class="seg" id="view-seg" role="group"><span class="seg-glider" aria-hidden="true"></span>
+          <button type="button" data-view="board"></button><button type="button" data-view="table"></button>
+        </div>
+      </div>
       <div class="filters" id="filters">
         <input type="search" id="f-q" class="f-search">
         <div class="filters-group">
@@ -106,6 +111,7 @@
           <button type="button" class="btn small" id="f-clear" hidden></button>
         </div>
       </div>
+      <div id="table-view">
       <table class="cases" id="cases">
         <thead><tr>
           <th id="th-view"></th>
@@ -120,6 +126,8 @@
         </tr></thead>
         <tbody id="cases-body"></tbody>
       </table>
+      </div>
+      <div class="board" id="board" hidden></div>
     </section>
   </main>
 

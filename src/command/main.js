@@ -98,6 +98,9 @@ function paintStatic() {
   fillSelect("#f-type", Object.entries(t("type")));
   sorter?.retitle();
   $("#map-title").textContent = t("map_title");
+  $("#view-seg").setAttribute("aria-label", t("v_aria"));
+  $("#view-seg").querySelectorAll("[data-view]").forEach((b) => (b.textContent = t("v_" + b.dataset.view)));
+  if (typeof applyView === "function") applyView();
   for (const k of ["eb_map", "eb_brief", "eb_cases", "eb_line", "eb_bars"]) $("#" + k.replace("_", "-")).textContent = t(k);
   $("#ch-line-title").textContent = t("ch_line_title");
   $("#ch-bars-title").textContent = t("ch_bars_title");
@@ -200,6 +203,7 @@ function revealDash() {
   map?.invalidateSize();
   fitMap(!reduceMotion.matches);
   $("#dash").classList.add("revealed");
+  applyView();
   if (!kpiShown) countUp();
 }
 
@@ -473,12 +477,13 @@ function render() {
     ? page.map((c) => caseRow(c) + (expanded.has(c.id) ? byNewest(c).map((r, k, list) => reportRow(r, k, list, c)).join("") : "")).join("")
     : `<tr><td colspan="9" class="empty">${clusters.length ? t("none") : t("no_data")}</td></tr>`;
   document.querySelectorAll(".detail-row").forEach((tr) => { const m = tr.querySelector(".dr-msg"); if (m && msgs[tr.dataset.key]) m.textContent = msgs[tr.dataset.key]; });
+  renderBoard(filtered);
   justExpanded = justOpened = null;
 }
 
 // Detail unfolded inside the table, under the row: a status bar, then three aligned panels with the same anatomy
 // (title · content): citizen report, AI triage, instructions. Nothing repeats what the row already shows.
-function detailRow(kind, c, r) {
+function detailRow(kind, c, r, asCard = false) {
   const key = rowKey(kind, kind === "case" ? c.id : r.report_id);
   const tri = effectiveTriage(r);
   const st = kind === "case" ? statusOf(c) : repStatus(r);
@@ -490,7 +495,9 @@ function detailRow(kind, c, r) {
   const gps = r.location?.lat != null;
   const panel = (i, title, body) => `<section class="dr-panel" style="--i:${i}"><h4 class="dr-title">${title}</h4>${body}</section>`;
   const cls = `detail-row${justOpened === key ? " enter" : ""}${closing === key ? " leave" : ""}`;
-  return `<tr class="${cls}" data-key="${esc(key)}" data-case="${esc(c.id)}"><td colspan="9"><div class="dr"><div class="dr-in">
+  const open = asCard ? `<div class="${cls} bc-detail" data-key="${esc(key)}" data-case="${esc(c.id)}"><div class="dr"><div class="dr-in">`
+    : `<tr class="${cls}" data-key="${esc(key)}" data-case="${esc(c.id)}"><td colspan="9"><div class="dr"><div class="dr-in">`;
+  return `${open}
     <div class="dr-bar">
       <span class="dr-label">${t("d_status_l")}</span>
       <div class="dw-status" role="group" aria-label="${t("d_set_status")}" style="--s:${STATUS_FLOW.indexOf(st)}"><span class="seg-ink" aria-hidden="true"></span>
@@ -523,7 +530,7 @@ function detailRow(kind, c, r) {
       ${panel(2, t("d_sec_steps"), steps.length ? `<ol class="rc-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="muted">—</p>`)}
     </div>
     <p class="dr-meta mono"><span>${esc(r.report_id)}</span><span>${t("d_engine")}: ${t("src")[r.processed_by]}${r.cloud_triage ? ` · ☁ ${t("d_cloud")}` : ""}</span><span>${esc(r.timestamp.replace("T", " ").slice(0, 16))}</span></p>
-  </div></div></td></tr>`;
+  </div></div>${asCard ? "</div>" : "</td></tr>"}`;
 }
 
 // "Ver" on a case unfolds its detail AND lists all its reports; "Cerrar" folds everything back together.
@@ -544,6 +551,7 @@ function toggleRow(kind, id) {
     closing = key;
     const tr = document.querySelector(`.detail-row[data-key="${CSS.escape(key)}"]`);
     tr?.classList.add("leave");
+    document.querySelector(`.bcard[data-case="${CSS.escape(id)}"]`)?.classList.add("folding");
     if (kind === "case") document.querySelectorAll(`#cases-body tr[data-case="${CSS.escape(id)}"]`).forEach((r) => r.classList.add("leave"));
     setTimeout(drop, 320);
     return;
@@ -565,7 +573,16 @@ function openDetail({ kind, id }) {
   document.querySelector(`.detail-row[data-key="${CSS.escape(rowKey(kind, id))}"]`)?.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "center" });
 }
 
-$("#cases-body").addEventListener("click", (e) => {
+function onCasesClick(e) {
+  const mv = e.target.closest("[data-move]");
+  if (mv) {
+    const c = clusters.find((x) => x.id === mv.dataset.move);
+    const k = STATUS_FLOW.indexOf(statusOf(c)) + Number(mv.dataset.dir);
+    if (c && k >= 0 && k < STATUS_FLOW.length) setStatus(c.reports, STATUS_FLOW[k]);
+    return;
+  }
+  const card = e.target.closest(".bcard");
+  if (card && !e.target.closest(".bc-detail, button, a")) return toggleRow("case", card.dataset.case);
   const xp = e.target.closest("[data-xp]");
   if (xp) {
     const id = xp.dataset.xp;
@@ -584,7 +601,9 @@ $("#cases-body").addEventListener("click", (e) => {
     seg.querySelectorAll("[data-status]").forEach((b) => b.setAttribute("aria-pressed", String(b === s)));
     setStatus(list, s.dataset.status, s.closest(".detail-row").querySelector(".dr-msg"));
   }
-});
+}
+$("#cases-body").addEventListener("click", onCasesClick);
+$("#board").addEventListener("click", onCasesClick);
 
 async function setStatus(list, status, msg) {
   // Responders may only touch triage fields (see firestore.rules). A case moves all its reports; a report moves alone.
@@ -594,13 +613,122 @@ async function setStatus(list, status, msg) {
   }
   try {
     await batch.commit();
-    const m = document.querySelector(`.detail-row[data-key="${CSS.escape(msg?.closest(".detail-row")?.dataset.key ?? "")}"] .dr-msg`) ?? msg;
+    const m = msg && (document.querySelector(`.detail-row[data-key="${CSS.escape(msg.closest(".detail-row")?.dataset.key ?? "")}"] .dr-msg`) ?? msg);
     if (m) m.textContent = t("d_saved");
   } catch (e) {
     console.error(e);
     if (msg) msg.textContent = t("d_err");
   }
 }
+
+
+// ---------- board view (Kanban by status): default; the table stays one click away ----------
+let view = (() => { try { return localStorage.getItem("aftershock.view") ?? "board"; } catch { return "board"; } })();
+if (view !== "board" && view !== "table") view = "board";
+function glide(seg, value, attr) {
+  const on = seg.querySelector(`[${attr}="${value}"]`);
+  seg.querySelectorAll(`[${attr}]`).forEach((b) => b.setAttribute("aria-pressed", String(b === on)));
+  const g = seg.querySelector(".seg-glider");
+  if (!on.offsetWidth) return requestAnimationFrame(() => on.offsetWidth && glide(seg, value, attr));
+  g.style.width = `${on.offsetWidth}px`;
+  g.style.transform = `translateX(${on.offsetLeft - 3}px)`;
+}
+function applyView() {
+  $("#table-view").hidden = view !== "table";
+  $("#board").hidden = view !== "board";
+  glide($("#view-seg"), view, "data-view");
+}
+$("#view-seg").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-view]");
+  if (!b || b.dataset.view === view) return;
+  view = b.dataset.view;
+  boardIntro = true;
+  try { localStorage.setItem("aftershock.view", view); } catch {}
+  applyView();
+  render();
+});
+
+let boardIntro = true;
+const STATUS_COLOR = { new: "#f43f5e", acknowledged: "#f59e0b", dispatched: "#38bdf8", resolved: "#10b981" };
+function renderBoard(list) {
+  const board = $("#board");
+  if (board.hidden) return;
+  // FLIP: remember where each card was so moves between columns glide instead of jumping
+  const before = new Map([...board.querySelectorAll(".bcard")].map((el) => [el.dataset.case, el.getBoundingClientRect()]));
+  const now = Date.now();
+  const byStatus = Object.fromEntries(STATUS_FLOW.map((s) => [s, []]));
+  for (const c of list) byStatus[statusOf(c)].push(c);
+  const card = (c, st) => {
+    const tri = effectiveTriage(c.lead);
+    const open = openRows.has(rowKey("case", c.id));
+    const k = STATUS_FLOW.indexOf(st);
+    const mins = Math.max(0, Math.round((now - Date.parse(c.latest)) / 60000));
+    return `<article class="bcard sev-${c.severity}${open ? " open" : ""}${justOpened === rowKey("case", c.id) ? " opening" : ""}" data-case="${esc(c.id)}" draggable="true" style="--c:${SEV_COLOR[c.severity]}" tabindex="0" aria-expanded="${open}">
+      <header class="bc-head"><span class="sev-dot" style="--c:${SEV_COLOR[c.severity]}"></span><b class="mono">${esc(c.lead.emergency_code)}</b><span class="bc-ago mono">${t("ago")(mins)}</span></header>
+      <p class="bc-type">${t("type")[tri.primary_incident]}</p>
+      <p class="bc-quote">“${esc(c.lead.original_text)}”</p>
+      <footer class="bc-foot">
+        ${c.count > 1 ? `<span class="bc-pill">${c.count} ${t("noun_reports")[1]}</span>` : ""}
+        <span class="bc-pill">${t("b_people")(peopleOf(c))}</span>
+        <span class="src-tag src-${sourceOf(c)}">${t("src")[sourceOf(c)]}</span>
+        <span class="bc-move">
+          <button type="button" data-move="${esc(c.id)}" data-dir="-1" aria-label="${t("b_prev")}" ${k === 0 ? "disabled" : ""}>‹</button>
+          <button type="button" data-move="${esc(c.id)}" data-dir="1" aria-label="${t("b_next")}" ${k === STATUS_FLOW.length - 1 ? "disabled" : ""}>›</button>
+        </span>
+      </footer>
+      ${open ? detailRow("case", c, byNewest(c)[0], true) + (c.count > 1 ? `<ol class="bc-reports">${byNewest(c).map((r) => `<li><span class="sev-dot" style="--c:${SEV_COLOR[effectiveTriage(r).severity]}"></span><span class="bc-r-txt">“${esc(r.original_text)}”</span><span class="st st-${repStatus(r)}">${t("status")[repStatus(r)]}</span><span class="mono muted">${esc(r.timestamp.slice(11, 16))}</span></li>`).join("")}</ol>` : "") : ""}
+    </article>`;
+  };
+  board.innerHTML = STATUS_FLOW.map((s) => `
+    <section class="bcol" data-col="${s}" style="--s:${STATUS_COLOR[s]}">
+      <header class="bcol-head"><span class="bcol-dot"></span><h3>${t("status")[s]}</h3><span class="bcol-n mono">${byStatus[s].length}</span></header>
+      <div class="bcol-body">${byStatus[s].sort((a, b) => a.priority - b.priority || b.latest.localeCompare(a.latest)).map((c) => card(c, s)).join("") || `<p class="bcol-empty">${t("b_empty")}</p>`}</div>
+    </section>`).join("");
+  board.classList.toggle("intro", boardIntro); // cards rise in only on first show / view switch, not on every live update
+  boardIntro = false;
+  if (reduceMotion.matches || !before.size) return;
+  board.querySelectorAll(".bcard").forEach((el) => {
+    const a = before.get(el.dataset.case);
+    if (!a) return;
+    const b = el.getBoundingClientRect();
+    const dx = a.left - b.left, dy = a.top - b.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(.22, 1, .36, 1)" });
+  });
+}
+
+// drag a card to another column to change the status of every report in the case
+let dragId = null;
+$("#board").addEventListener("dragstart", (e) => {
+  const el = e.target.closest?.(".bcard");
+  if (!el || e.target.closest(".bc-detail")) return;
+  dragId = el.dataset.case;
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", dragId);
+  requestAnimationFrame(() => el.classList.add("dragging"));
+});
+$("#board").addEventListener("dragend", () => {
+  dragId = null;
+  $("#board").querySelectorAll(".dragging, .drop-over").forEach((el) => el.classList.remove("dragging", "drop-over"));
+});
+$("#board").addEventListener("dragover", (e) => {
+  const col = e.target.closest(".bcol");
+  if (!col || !dragId) return;
+  e.preventDefault();
+  $("#board").querySelectorAll(".drop-over").forEach((x) => x !== col && x.classList.remove("drop-over"));
+  col.classList.add("drop-over");
+});
+$("#board").addEventListener("drop", (e) => {
+  const col = e.target.closest(".bcol");
+  if (!col || !dragId) return;
+  e.preventDefault();
+  const c = clusters.find((x) => x.id === dragId);
+  if (c && statusOf(c) !== col.dataset.col) setStatus(c.reports, col.dataset.col);
+});
+$("#board").addEventListener("keydown", (e) => {
+  const el = e.target.closest(".bcard");
+  if (el && e.target === el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleRow("case", el.dataset.case); }
+});
 
 // ---------- AI situation brief (hybrid: Gemini Nano on this machine if available, cloud otherwise) ----------
 const briefModel = getGenerativeModel(ai, {
