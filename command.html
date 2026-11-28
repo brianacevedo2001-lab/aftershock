@@ -56,19 +56,14 @@
 
   <main id="dash" class="dash" hidden>
     <section class="stats" id="stats" aria-live="polite"></section>
-    <div class="dash-grid">
+    <!-- one row: live map · reports over time · incidents by type -->
+    <div class="chart-grid">
       <section class="card map-card">
         <div id="map" role="region" aria-label="Map"></div>
         <div class="map-vignette" aria-hidden="true"></div>
         <div class="map-top"><div><p class="eyebrow"><i class="eyebrow-dot"></i><span id="eb-map"></span></p><h2 id="map-title"></h2><p id="map-sub"></p></div></div>
         <div class="map-foot" id="map-legend"></div>
       </section>
-      <section class="card brief-card">
-        <div class="brief-head"><div><p class="eyebrow"><i class="eyebrow-dot"></i><span id="eb-brief"></span></p><h2 id="brief-title"></h2></div><button class="btn small" id="brief-btn" type="button"></button></div>
-        <div id="brief" class="brief"></div>
-      </section>
-    </div>
-    <div class="chart-grid">
       <section class="card chart-card">
         <div class="ch-head">
           <div><p class="eyebrow"><i class="eyebrow-dot"></i><span id="eb-line"></span></p><h2 id="ch-line-title"></h2></div>
@@ -87,6 +82,10 @@
         <ul class="hbars" id="ch-bars"></ul>
       </section>
     </div>
+    <section class="card brief-card">
+        <div class="brief-head"><div><p class="eyebrow"><i class="eyebrow-dot"></i><span id="eb-brief"></span></p><h2 id="brief-title"></h2></div><button class="btn small" id="brief-btn" type="button"></button></div>
+        <div id="brief" class="brief"></div>
+    </section>
     <section class="card table-card">
       <p class="eyebrow tc-eyebrow"><i class="eyebrow-dot"></i><span id="eb-cases"></span></p>
       <h2 id="cases-title"></h2>

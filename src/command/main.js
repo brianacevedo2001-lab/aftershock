@@ -487,7 +487,8 @@ let sel = null, shownKey = null, opener = null;
 const drawer = $("#detail"), scrim = $("#scrim");
 
 function openDetail(next) {
-  if (!drawer.hidden && sel?.kind === next.kind && sel?.id === next.id) return;
+  // "Ver" on the row that is already open closes the panel (toggle).
+  if (!drawer.hidden && sel?.kind === next.kind && sel?.id === next.id) { closeDetail(); return; }
   if (drawer.hidden) opener = document.activeElement;
   sel = next;
   renderDetail();
@@ -517,7 +518,13 @@ addEventListener("keydown", (e) => {
 });
 function markOpenRow() {
   const attr = sel?.kind === "report" ? "data-open-r" : "data-open";
-  $("#cases-body").querySelectorAll("tr").forEach((tr) => tr.classList.toggle("is-open", Boolean(sel) && tr.querySelector(`[${attr}="${CSS.escape(sel.id)}"]`) != null));
+  $("#cases-body").querySelectorAll("tr").forEach((tr) => {
+    const on = Boolean(sel) && tr.querySelector(`[${attr}="${CSS.escape(sel.id)}"]`) != null;
+    tr.classList.toggle("is-open", on);
+    const b = tr.querySelector("[data-open], [data-open-r]");
+    b?.setAttribute("aria-pressed", String(on));
+    if (b) b.textContent = t(on ? "hide" : "view");
+  });
 }
 let navDir = 0;
 function step(dir) {

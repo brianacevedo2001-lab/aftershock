@@ -16,7 +16,7 @@ export const STR = {
     search: "Search…", search_title: "Search by code, report ID, text, reporter name or summary",
     f_sev: "Severity", f_status: "Status", f_type: "Incident", f_dates: "📅 Dates", f_from: "From", f_to: "To", clear: "Clear", all: "All",
     th_view: "", th_sev: "Severity", th_code: "Code", th_type: "Incident", th_count: "Reports", th_people: "People", th_status: "Status", th_source: "AI", th_latest: "Last report",
-    view: "View", none: "No cases match these filters.", no_data: "No reports yet. They will appear here live.",
+    view: "View", hide: "Close", none: "No cases match these filters.", no_data: "No reports yet. They will appear here live.",
     noun: ["case", "cases"], sort_by: (l) => `Sort by ${l}`,
     status: { new: "New", acknowledged: "Acknowledged", dispatched: "Team dispatched", resolved: "Resolved" },
     type: {
@@ -59,7 +59,7 @@ export const STR = {
     search: "Buscar…", search_title: "Buscar por código, ID, texto, nombre del reportante o resumen",
     f_sev: "Severidad", f_status: "Estado", f_type: "Incidente", f_dates: "📅 Fechas", f_from: "Desde", f_to: "Hasta", clear: "Limpiar", all: "Todos",
     th_view: "", th_sev: "Severidad", th_code: "Código", th_type: "Incidente", th_count: "Reportes", th_people: "Personas", th_status: "Estado", th_source: "IA", th_latest: "Último reporte",
-    view: "Ver", none: "Ningún caso coincide con los filtros.", no_data: "Aún no hay reportes. Aparecerán aquí en vivo.",
+    view: "Ver", hide: "Cerrar", none: "Ningún caso coincide con los filtros.", no_data: "Aún no hay reportes. Aparecerán aquí en vivo.",
     noun: ["caso", "casos"], sort_by: (l) => `Ordenar por ${l}`,
     status: { new: "Nuevo", acknowledged: "Recibido", dispatched: "Equipo enviado", resolved: "Resuelto" },
     type: {
