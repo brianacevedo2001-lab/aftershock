@@ -1,6 +1,9 @@
 import "./styles.css";
 import { voiceSupported, unlock as unlockVoice, speakLines, stop as stopVoice } from "./voice.js";
 import { t, lang, setLang } from "./i18n.js";
+import { onRemoteConfig } from "./firebase.js";
+import { setProtocolOverrides } from "./ai/protocols.js";
+onRemoteConfig((get) => setProtocolOverrides(get("protocols_v1")));
 import { icon } from "./icons.js";
 import { instructionsFor } from "./ai/protocols.js";
 import { triageReport, onDeviceStatus, prepareOnDeviceModel } from "./ai/triage.js";

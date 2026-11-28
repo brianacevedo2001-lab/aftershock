@@ -1,0 +1,18 @@
+{
+  "parameters": {
+    "protocols_v1": {
+      "defaultValue": {
+        "value": "{\"GAS_NO_SPARKS\": {\"es\": \"No encienda luces, fósforos ni use interruptores.\", \"en\": \"Do not light matches or use switches.\"}, \"GAS_SHUT_VALVE_IF_SAFE\": {\"es\": \"Si es seguro, cierre el registro de gas desde afuera.\", \"en\": \"If safe, shut off the gas valve from outside.\"}, \"DO_NOT_ENTER_STRUCTURE\": {\"es\": \"No entre a la estructura; podría colapsar.\", \"en\": \"Do not enter the structure; it may collapse.\"}, \"STAY_VISIBLE\": {\"es\": \"Aléjese y quédese donde los rescatistas puedan verlo.\", \"en\": \"Move away and stay where rescuers can see you.\"}, \"MOVE_TO_OPEN_AREA\": {\"es\": \"Diríjase a un área abierta, lejos de muros y postes.\", \"en\": \"Go to an open area away from walls and poles.\"}, \"CALL_OUT_TO_VICTIM\": {\"es\": \"Desde un lugar seguro, llame a la persona y escuche si responde.\", \"en\": \"From a safe spot, call out and listen for a response.\"}, \"DO_NOT_MOVE_INJURED\": {\"es\": \"No mueva a la persona herida salvo peligro inminente.\", \"en\": \"Do not move the injured person unless in immediate danger.\"}, \"APPLY_PRESSURE_BLEEDING\": {\"es\": \"Si hay sangrado, presione la herida con un paño limpio.\", \"en\": \"If bleeding, press the wound with a clean cloth.\"}, \"AVOID_POWER_LINES\": {\"es\": \"Manténgase lejos de cables eléctricos caídos.\", \"en\": \"Stay away from fallen power lines.\"}, \"FIRE_EVACUATE_LOW\": {\"es\": \"Salga agachado, por debajo del humo.\", \"en\": \"Get out staying low, below the smoke.\"}, \"HIGH_GROUND\": {\"es\": \"Busque un terreno alto y no cruce corrientes de agua.\", \"en\": \"Seek high ground; do not cross moving water.\"}, \"SAVE_BATTERY\": {\"es\": \"Ahorre batería: baje el brillo y cierre otras apps.\", \"en\": \"Save battery: lower brightness, close other apps.\"}}"
+      },
+      "description": "Safety instructions shown and read aloud to citizens (es/en). The AI only picks codes; edit texts here without a new release. Apps keep the last fetched value offline and fall back to the built-in verified catalog.",
+      "valueType": "JSON"
+    },
+    "sla_minutes": {
+      "defaultValue": {
+        "value": "{\"RED\": [2, 5], \"ORANGE\": [5, 15], \"YELLOW\": [10, 30], \"GREEN\": [15, 60]}"
+      },
+      "description": "Command center stopwatch thresholds per severity: [amber, red] minutes in the current stage.",
+      "valueType": "JSON"
+    }
+  }
+}

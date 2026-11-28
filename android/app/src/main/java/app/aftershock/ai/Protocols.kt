@@ -16,5 +16,20 @@ private val PROTOCOL_TEXT = mapOf(
     "SAVE_BATTERY" to ("Ahorre batería: baje el brillo y cierre otras apps." to "Save battery: lower brightness, close other apps."),
 )
 
+// Texts published in Remote Config ("protocols_v1") override the built-in catalog, code by code.
+// Remote Config keeps the last fetched values on the phone, so overrides also apply offline.
+@Volatile private var overrides: Map<String, Pair<String, String>> = emptyMap()
+
+fun setProtocolOverrides(json: String) {
+    overrides = runCatching {
+        val o = org.json.JSONObject(json)
+        o.keys().asSequence().mapNotNull { code ->
+            val e = o.optJSONObject(code) ?: return@mapNotNull null
+            val es = e.optString("es"); val en = e.optString("en")
+            if (es.isBlank() || en.isBlank()) null else code to (es to en)
+        }.toMap()
+    }.getOrDefault(emptyMap())
+}
+
 fun instructionsFor(codes: List<String>, spanish: Boolean): List<String> =
-    codes.mapNotNull { PROTOCOL_TEXT[it]?.let { p -> if (spanish) p.first else p.second } }
+    codes.mapNotNull { (overrides[it] ?: PROTOCOL_TEXT[it])?.let { p -> if (spanish) p.first else p.second } }

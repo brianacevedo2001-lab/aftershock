@@ -5,9 +5,9 @@ import L from "leaflet";
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from "firebase/auth";
 import { collection, doc, getDoc, onSnapshot, orderBy, query, limit, writeBatch, serverTimestamp } from "firebase/firestore";
 import { getGenerativeModel, InferenceMode } from "firebase/ai";
-import { auth, db, ai } from "../firebase.js";
+import { auth, db, ai, onRemoteConfig } from "../firebase.js";
 import { CLOUD_MODEL } from "../ai/triage.js";
-import { instructionsFor } from "../ai/protocols.js";
+import { instructionsFor, setProtocolOverrides } from "../ai/protocols.js";
 import { clusterReports, effectiveTriage } from "./clusters.js";
 import { STR, STATUS_FLOW } from "./strings.js";
 import { createPager } from "../ui/pager.js";
@@ -681,7 +681,13 @@ const clock = (msecs) => {
   return `${s >= 86400 ? `${Math.floor(s / 86400)}d ` : ""}${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
 };
 // Urgency thresholds (minutes) per severity: a RED case waiting 5 min is already critical.
-const SLA = { RED: [2, 5], ORANGE: [5, 15], YELLOW: [10, 30], GREEN: [15, 60] };
+let SLA = { RED: [2, 5], ORANGE: [5, 15], YELLOW: [10, 30], GREEN: [15, 60] };
+// Thresholds and instruction texts can be tuned live from Remote Config.
+onRemoteConfig((get) => {
+  const sla = get("sla_minutes");
+  for (const k of Object.keys(SLA)) if (Array.isArray(sla[k]) && sla[k].length === 2) SLA[k] = sla[k].map(Number);
+  setProtocolOverrides(get("protocols_v1"));
+});
 function tickTimers() {
   const now = Date.now();
   document.querySelectorAll("[data-since]").forEach((el) => {

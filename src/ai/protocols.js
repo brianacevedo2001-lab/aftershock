@@ -1,6 +1,6 @@
 // Catálogo de instrucciones de seguridad VERIFICADAS. La IA solo elige códigos; nunca redacta consejos.
 // TODO: validar cada texto contra guías oficiales (Cruz Roja Colombiana / UNGRD) y citar la fuente en el README.
-// Se puede actualizar sin publicar versión vía Firebase Remote Config (clave: "protocols_v1").
+// Se actualiza sin publicar versión vía Firebase Remote Config (clave "protocols_v1"); este catálogo es el respaldo offline.
 
 export const PROTOCOL_TEXT = {
   GAS_NO_SPARKS: {
@@ -53,6 +53,10 @@ export const PROTOCOL_TEXT = {
   },
 };
 
+// Texts published in Remote Config ("protocols_v1") override the built-in catalog, code by code.
+let overrides = {};
+export function setProtocolOverrides(map) { overrides = map && typeof map === "object" ? map : {}; }
+
 export function instructionsFor(codes, lang = navigator.language?.startsWith("es") ? "es" : "en") {
-  return codes.map((c) => PROTOCOL_TEXT[c]?.[lang]).filter(Boolean);
+  return codes.map((c) => overrides[c]?.[lang] || PROTOCOL_TEXT[c]?.[lang]).filter(Boolean);
 }

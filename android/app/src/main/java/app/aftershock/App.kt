@@ -9,6 +9,7 @@ import android.os.CancellationSignal
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import app.aftershock.ai.TriageEngine
+import app.aftershock.ai.setProtocolOverrides
 import app.aftershock.data.Location
 import app.aftershock.data.Profile
 import app.aftershock.data.ReportQueue
@@ -16,6 +17,8 @@ import com.google.firebase.Firebase
 import com.google.firebase.appcheck.appCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.initialize
+import com.google.firebase.remoteconfig.remoteConfig
+import com.google.firebase.remoteconfig.remoteConfigSettings
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
@@ -32,6 +35,13 @@ class App : Application() {
         // the debug token printed in logcat is registered in the Firebase console / CLI.
         Firebase.appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance())
         queue = ReportQueue(this)
+        // Remote Config: safety-instruction texts editable without a new release (cached → also offline).
+        Firebase.remoteConfig.apply {
+            setConfigSettingsAsync(remoteConfigSettings { minimumFetchIntervalInSeconds = 600 })
+            setDefaultsAsync(mapOf("protocols_v1" to "{}"))
+            setProtocolOverrides(getString("protocols_v1"))
+            fetchAndActivate().addOnCompleteListener { setProtocolOverrides(getString("protocols_v1")) }
+        }
         // Once, while there is signal: ask Android to download the offline speech pack for dictation.
         val prefs = getSharedPreferences("aftershock", MODE_PRIVATE)
         if (!prefs.getBoolean("voicePrepared", false) && TriageEngine.isOnline(this)) {

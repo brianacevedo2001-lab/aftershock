@@ -76,9 +76,14 @@ AfterShock picks the best engine available on **this** device, **right now**:
 
 **Other Firebase products:** App Check (reCAPTCHA Enterprise on Web, debug provider on Android),
 Authentication (anonymous citizens, email/password responders), Cloud Firestore (reports + live command
-center, Security Rules validate every report), Firebase Hosting.
+center, Security Rules validate every report), **Remote Config** (safety-instruction texts and the command
+center's stopwatch thresholds are editable live, cached on the device so they also apply offline, with the
+verified catalog as fallback) and Firebase Hosting.
 
 ## How we built it
+
+Built with **Claude Code** as the coding agent (code, Android port, Playwright end-to-end tests), on Firebase
+AI Logic end to end.
 
 - **Android:** native Kotlin + Jetpack Compose, Firebase AI Logic 18.2 + `firebase-ai-ondevice`, offline
   queue that delivers to Firestore when Android validates internet, offline TextToSpeech, and in-app

@@ -122,6 +122,7 @@ sequenceDiagram
 | **App Check** | Required for AI Logic (reCAPTCHA Enterprise on Web, debug provider on the Android hackathon build) |
 | **Authentication** | Anonymous sessions for citizens; email/password for responders |
 | **Cloud Firestore** | Reports, responder roster, live command center (`onSnapshot`); Security Rules validate every report |
+| **Remote Config** | Safety-instruction texts (`protocols_v1`) and command-center stopwatch thresholds (`sla_minutes`) editable live, without a new release; cached on the device so they also apply offline, with the verified catalog as fallback |
 | **Firebase Hosting** | Citizen PWA and command center |
 
 ## 🗂️ Repository layout
