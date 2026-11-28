@@ -25,7 +25,12 @@ export const STR = {
     },
     d_reports: "Reports in this case", d_set_status: "Set status", d_close: "Close", d_reporter: "Reporter", d_original: "Original text",
     d_cloud: "Cloud re-triage", d_protocols: "Safety steps shown to the citizen", d_location: "Location", d_open_map: "Open in Google Maps",
-    d_no_gps: "No GPS", d_resources: "Help requested", d_summary: "Summary", d_saved: "Status updated", d_err: "Could not update the status",
+    d_no_gps: "No GPS", d_resources: "Help requested", d_summary: "AI summary", d_says: "The citizen says", d_ai: "Triage",
+    d_severity: "Severity", d_incident: "Incident", d_risks: "Other risks", d_victim: "Victim", d_people: "People", d_explosion: "Explosion risk",
+    d_confidence: "Confidence", yes: "Yes", no: "No", d_time: "Sent",
+    victim: { conscious: "Conscious", unconscious: "Unconscious", unknown: "Unknown", deceased: "Deceased", safe: "Safe" },
+    res: { fire_rescue: "Fire & rescue", gas_control: "Gas control", ambulance: "Ambulance", police: "Police", structural_engineer: "Structural engineer", shelter: "Shelter" },
+    d_saved: "Status updated", d_err: "Could not update the status",
   },
   es: {
     live: (n) => `En vivo · ${n} reporte${n === 1 ? "" : "s"}`, connecting: "Conectando…", signout: "Salir",
@@ -52,7 +57,12 @@ export const STR = {
     },
     d_reports: "Reportes de este caso", d_set_status: "Cambiar estado", d_close: "Cerrar", d_reporter: "Reportante", d_original: "Texto original",
     d_cloud: "Re-triaje en la nube", d_protocols: "Instrucciones que vio el ciudadano", d_location: "Ubicación", d_open_map: "Abrir en Google Maps",
-    d_no_gps: "Sin GPS", d_resources: "Ayuda solicitada", d_summary: "Resumen", d_saved: "Estado actualizado", d_err: "No se pudo actualizar el estado",
+    d_no_gps: "Sin GPS", d_resources: "Ayuda solicitada", d_summary: "Resumen de la IA", d_says: "El ciudadano dice", d_ai: "Clasificación",
+    d_severity: "Severidad", d_incident: "Incidente", d_risks: "Otros riesgos", d_victim: "Víctima", d_people: "Personas", d_explosion: "Riesgo de explosión",
+    d_confidence: "Confianza", yes: "Sí", no: "No", d_time: "Enviado",
+    victim: { conscious: "Consciente", unconscious: "Inconsciente", unknown: "Desconocido", deceased: "Fallecido", safe: "A salvo" },
+    res: { fire_rescue: "Bomberos y rescate", gas_control: "Control de gas", ambulance: "Ambulancia", police: "Policía", structural_engineer: "Ingeniero estructural", shelter: "Albergue" },
+    d_saved: "Estado actualizado", d_err: "No se pudo actualizar el estado",
   },
 };
 

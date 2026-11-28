@@ -100,10 +100,32 @@ th.sort-desc .sort-btn::after { content: "▼"; opacity: 1; font-size: .7em; }
 .detail-body, #detail-body { display: grid; gap: .75rem; padding: 1rem; }
 .detail-head { margin: 0; }
 .detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
-.rep { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .75rem 1rem; }
-.rep-head { margin: 0 0 .25rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .9rem; }
-.rep .meta { margin: .5rem 0 0; }
-.rep a { color: var(--accent); }
+/* report card: the citizen's words first and big, then the triage as a grid of labelled parameters */
+.rep-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: grid; }
+.rc-head { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; padding: .7rem 1rem; border-bottom: 1px solid var(--line); background: #131820; }
+.rc-code { font-weight: 800; font-size: 1rem; }
+.rc-time { margin-left: auto; color: var(--muted); font-size: .85rem; }
+.rc-quote { margin: 0; padding: 1rem 1.1rem; border-left: 4px solid var(--accent); background: linear-gradient(90deg, rgba(90, 169, 255, .12), transparent 70%); }
+.rc-quote figcaption { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.rc-quote blockquote { margin: .3rem 0 .4rem; font-size: 1.25rem; font-weight: 600; line-height: 1.35; color: var(--text); }
+.rc-who { margin: 0; color: var(--muted); font-size: .85rem; }
+.rc-ai { padding: .9rem 1rem; display: grid; gap: .8rem; }
+.rc-params { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .5rem; }
+.rc-params > div { background: #121720; border: 1px solid var(--line); border-radius: 10px; padding: .5rem .7rem; min-width: 0; }
+.rc-params > div.wide { grid-column: 1 / -1; }
+.rc-params dt { font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.rc-params dd { margin: .2rem 0 0; font-weight: 700; display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; }
+.warn-txt { color: var(--orange); }
+.tag { font-size: .8rem; font-weight: 600; padding: .15rem .55rem; border-radius: 99px; background: #232a33; border: 1px solid var(--line); }
+.tag.res { background: rgba(90, 169, 255, .12); border-color: rgba(90, 169, 255, .4); color: #b9d9ff; }
+.rc-summary { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.45; }
+.rc-summary b { color: var(--text); }
+.rc-sub { margin: 0 0 .35rem; font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.rc-steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: .35rem; }
+.rc-steps li { counter-increment: s; display: grid; grid-template-columns: 1.6rem 1fr; gap: .5rem; align-items: start; font-size: .9rem; }
+.rc-steps li::before { content: counter(s); width: 1.5rem; height: 1.5rem; border-radius: 7px; display: grid; place-items: center; font-weight: 800; font-size: .75rem; background: #232a33; }
+.rc-foot { padding: .6rem 1rem; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+.rc-foot a { color: var(--accent); }
 
 @media (max-width: 900px) {
   .dash-grid { grid-template-columns: 1fr; }

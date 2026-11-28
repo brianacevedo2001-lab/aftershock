@@ -375,7 +375,7 @@ function result() {
       </header>
       <section class="card glass todo">
         <h2>${t("do_now")}</h2>
-        <ol class="todo-list">${steps.map((s, i) => `<li style="--i:${i}"><span class="num">${i + 1}</span><span>${esc(s)}</span></li>`).join("")}</ol>
+        <ol class="todo-list">${steps.map((s, i) => `<li style="--i:${i}"><span class="step-num">${i + 1}</span><span>${esc(s)}</span></li>`).join("")}</ol>
       </section>
       <section class="card glass status-card stagger">
         <p class="sync sync-${r.sync_status}" id="sync" role="status">${syncHtml(r)}</p>

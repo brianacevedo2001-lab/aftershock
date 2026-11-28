@@ -338,7 +338,7 @@ progress { width: 100%; height: 6px; margin-top: .4rem; accent-color: var(--acce
 .todo h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .todo-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .55rem; }
 .todo-list li { display: grid; grid-template-columns: 28px 1fr; gap: .6rem; align-items: start; font-size: 1rem; line-height: 1.3; font-weight: 500; }
-.num { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-weight: 800; font-size: .85rem; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; }
+.step-num { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-weight: 800; font-size: .85rem; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; }
 
 .status-card { display: grid; gap: .55rem; padding: .75rem 1rem; }
 .sync { display: flex; align-items: center; gap: .45rem; font-weight: 700; font-size: .9rem; }

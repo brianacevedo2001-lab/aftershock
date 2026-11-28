@@ -251,17 +251,39 @@ function renderDetail() {
       const loc = r.location?.lat != null
         ? `${r.location.lat}, ${r.location.lng} (±${r.location.accuracy_m} m) · <a href="https://www.google.com/maps?q=${r.location.lat},${r.location.lng}" target="_blank" rel="noopener">${t("d_open_map")}</a>`
         : t("d_no_gps");
-      return `<article class="rep">
-        <p class="rep-head"><span class="mono">${esc(r.emergency_code)}</span> · <span class="mono muted">${esc(r.report_id)}</span> · ${esc(r.timestamp.replace("T", " ").slice(0, 16))}
-          <span class="src-tag src-${r.processed_by}">${t("src")[r.processed_by]}</span>${r.cloud_triage ? ` <span class="src-tag src-in_cloud">☁ ${t("d_cloud")}</span>` : ""}</p>
-        <dl class="meta">
-          <dt>${t("d_reporter")}</dt><dd>${esc(r.reporter?.name)} · ${esc(r.reporter?.document)}${r.reporter?.phone ? ` · ${esc(r.reporter.phone)}` : ""}</dd>
-          <dt>${t("d_original")}</dt><dd>“${esc(r.original_text)}”</dd>
-          <dt>${t("d_summary")}</dt><dd>${esc(tri.summary_en)}</dd>
-          <dt>${t("d_resources")}</dt><dd>${tri.resources_needed.map(esc).join(", ") || "—"}</dd>
-          <dt>${t("d_protocols")}</dt><dd>${instructionsFor(r.incident.protocols, lang).map(esc).join(" · ")}</dd>
-          <dt>${t("d_location")}</dt><dd>${loc}</dd>
-        </dl>
+      const sevKey = tri.severity;
+      const tag = (txt, cls = "") => `<span class="tag ${cls}">${esc(txt)}</span>`;
+      const risks = (tri.secondary_risks ?? []).map((k) => tag(t("type")[k] ?? k)).join("") || "—";
+      const conf = typeof tri.confidence === "number" ? `${Math.round(tri.confidence * (tri.confidence <= 1 ? 100 : 1))}%` : "—";
+      return `<article class="rep-card">
+        <header class="rc-head">
+          <span class="mono rc-code">${esc(r.emergency_code)}</span>
+          <span class="src-tag src-${r.processed_by}">${t("src")[r.processed_by]}</span>${r.cloud_triage ? ` <span class="src-tag src-in_cloud">☁ ${t("d_cloud")}</span>` : ""}
+          <span class="rc-time mono">${esc(r.timestamp.replace("T", " ").slice(0, 16))}</span>
+        </header>
+        <figure class="rc-quote">
+          <figcaption>${t("d_says")}</figcaption>
+          <blockquote>“${esc(r.original_text)}”</blockquote>
+          <p class="rc-who">${esc(r.reporter?.name)} · ${esc(r.reporter?.document)}${r.reporter?.phone ? ` · ${esc(r.reporter.phone)}` : ""}</p>
+        </figure>
+        <section class="rc-ai" aria-label="${t("d_ai")}">
+          <dl class="rc-params">
+            <div><dt>${t("d_severity")}</dt><dd><span class="sev-dot" style="--c:${SEV_COLOR[sevKey]}"></span>${t("sev")[sevKey]}</dd></div>
+            <div><dt>${t("d_incident")}</dt><dd>${t("type")[tri.primary_incident] ?? esc(tri.primary_incident)}</dd></div>
+            <div><dt>${t("d_people")}</dt><dd>${tri.people_affected ?? r.guided_form?.people ?? "—"}</dd></div>
+            <div><dt>${t("d_victim")}</dt><dd>${t("victim")[tri.victim_status] ?? "—"}</dd></div>
+            <div><dt>${t("d_explosion")}</dt><dd class="${tri.explosion_risk ? "warn-txt" : ""}">${tri.explosion_risk ? t("yes") : t("no")}</dd></div>
+            <div><dt>${t("d_confidence")}</dt><dd>${conf}</dd></div>
+            <div class="wide"><dt>${t("d_risks")}</dt><dd class="tags">${risks}</dd></div>
+            <div class="wide"><dt>${t("d_resources")}</dt><dd class="tags">${(tri.resources_needed ?? []).map((k) => tag(t("res")[k] ?? k, "res")).join("") || "—"}</dd></div>
+          </dl>
+          ${tri.summary_en ? `<p class="rc-summary"><b>${t("d_summary")}:</b> ${esc(tri.summary_en)}</p>` : ""}
+          <div class="rc-steps-wrap">
+            <p class="rc-sub">${t("d_protocols")}</p>
+            <ol class="rc-steps">${instructionsFor(r.incident.protocols, lang).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+          </div>
+        </section>
+        <footer class="rc-foot">📍 ${loc} <span class="mono muted">· ${esc(r.report_id)}</span></footer>
       </article>`;
     }).join("")}
     <form method="dialog"><button class="btn big">${t("d_close")}</button></form>`;
