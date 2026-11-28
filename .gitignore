@@ -40,3 +40,9 @@ android/app/google-services.json
 
 # Local Chrome profile for automated tests (Gemini Nano download lives here)
 .chrome-test-profile/
+
+# Playwright output
+test-results/
+
+# App Check debug token (secret, local only)
+.appcheck-debug-token

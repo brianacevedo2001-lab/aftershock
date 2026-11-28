@@ -53,9 +53,9 @@ function render() {
 
 // ---------- onboarding ----------
 function onboarding() {
-  const p = loadProfile() ?? { name: "", docType: "CC", docNumber: "", phone: "" };
-  const ai = state.aiStatus;
-  const aiText = ai === "downloading" ? `${t("ai_downloading")} ${state.aiProgress}%` : t(`ai_${ai}`);
+  // Keep whatever the person already typed if the screen is redrawn (e.g. language switch).
+  const typed = $("#profile") ? Object.fromEntries(new FormData($("#profile"))) : null;
+  const p = typed ?? loadProfile() ?? { name: "", docType: "CC", docNumber: "", phone: "" };
   view.innerHTML = `
     <section class="card">
       <h1>${t("ob_title")}</h1>
@@ -75,15 +75,7 @@ function onboarding() {
     </form>
     <section class="card">
       <h2>${t("ob_ready")}</h2>
-      <ul class="checks">
-        <li class="${state.swReady ? "done" : ""}">${t("chk_app")}</li>
-        <li class="${state.signedIn ? "done" : ""}">${t("chk_session")}${!state.signedIn && !navigator.onLine ? ` <small>(${t("needs_signal")})</small>` : ""}</li>
-        <li class="${state.geo === "granted" ? "done" : ""}">${t("chk_location")}
-          ${state.geo !== "granted" ? `<button type="button" class="btn small" id="geo">${t("allow_location")}</button>` : ""}</li>
-        <li class="${ai === "available" ? "done" : "info"}">${t("chk_ai")}: <strong>${aiText}</strong>
-          ${ai === "downloadable" ? `<button type="button" class="btn small" id="dl">${t("download_ai")}</button>` : ""}
-          ${ai === "downloading" ? `<progress max="100" value="${state.aiProgress}"></progress>` : ""}</li>
-      </ul>
+      <ul class="checks" id="checks"></ul>
     </section>
     <button class="btn primary big" id="start" type="submit" form="profile">${t("start")}</button>`;
 
@@ -93,15 +85,32 @@ function onboarding() {
     saveProfile({ ...f, name: f.name.trim(), docNumber: f.docNumber.replace(/\D/g, ""), ready: true });
     go("report");
   });
+  renderChecks();
+}
+
+// Only the checklist is redrawn while checks run, so typing in the form is never lost.
+function renderChecks() {
+  const ul = $("#checks");
+  if (!ul) return;
+  const ai = state.aiStatus;
+  const aiText = ai === "downloading" ? `${t("ai_downloading")} ${state.aiProgress}%` : t(`ai_${ai}`);
+  ul.innerHTML = `
+    <li class="${state.swReady ? "done" : ""}">${t("chk_app")}</li>
+    <li class="${state.signedIn ? "done" : ""}">${t("chk_session")}${!state.signedIn && !navigator.onLine ? ` <small>(${t("needs_signal")})</small>` : ""}</li>
+    <li class="${state.geo === "granted" ? "done" : ""}">${t("chk_location")}
+      ${state.geo !== "granted" ? `<button type="button" class="btn small" id="geo">${t("allow_location")}</button>` : ""}</li>
+    <li class="${ai === "available" ? "done" : "info"}">${t("chk_ai")}: <strong>${aiText}</strong>
+      ${ai === "downloadable" ? `<button type="button" class="btn small" id="dl">${t("download_ai")}</button>` : ""}
+      ${ai === "downloading" ? `<progress max="100" value="${state.aiProgress}"></progress>` : ""}</li>`;
   $("#geo")?.addEventListener("click", () => getLocation().then(() => checkReadiness()));
   $("#dl")?.addEventListener("click", () => {
     state.aiStatus = "downloading";
     prepareOnDeviceModel((pct) => {
       state.aiProgress = pct;
       if (pct >= 100) checkReadiness();
-      else if (state.screen === "onboarding") render();
+      else renderChecks();
     });
-    render();
+    renderChecks();
   });
 }
 
@@ -110,7 +119,7 @@ async function checkReadiness() {
   try { state.geo = (await navigator.permissions.query({ name: "geolocation" })).state; } catch {}
   try { state.signedIn = Boolean(await ensureSignedIn()); } catch { state.signedIn = false; }
   state.swReady = Boolean(navigator.serviceWorker?.controller) || state.swReady;
-  if (state.screen === "onboarding") render();
+  renderChecks();
 }
 
 // ---------- report ----------
@@ -275,4 +284,4 @@ renderBar();
 go(loadProfile()?.ready ? "report" : "onboarding");
 checkReadiness();
 flush();
-navigator.serviceWorker?.ready.then(() => { state.swReady = true; if (state.screen === "onboarding") render(); });
+navigator.serviceWorker?.ready.then(() => { state.swReady = true; renderChecks(); });

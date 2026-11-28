@@ -26,7 +26,11 @@ const triageSchema = Schema.object({
   optionalProperties: ["victim_relation", "follow_up_question"],
 });
 
+// Same default the SDK uses for hybrid inference; ONLY_IN_CLOUD requires it explicitly.
+export const CLOUD_MODEL = "gemini-3.5-flash-lite";
+
 const cloudParams = {
+  model: CLOUD_MODEL,
   generationConfig: { responseMimeType: "application/json", responseSchema: triageSchema, temperature: 0.1 },
 };
 

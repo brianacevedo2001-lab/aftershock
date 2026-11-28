@@ -7,7 +7,12 @@
   "scripts": {
     "firebase": "firebase",
     "test": "node --test test/*.test.js",
-    "nano:check": "node tools/nano-check.mjs"
+    "nano:check": "node tools/nano-check.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "icons": "node tools/make-icons.mjs",
+    "test:e2e": "node tools/e2e-citizen.mjs"
   },
   "devDependencies": {
     "firebase-tools": "^15.37.0",

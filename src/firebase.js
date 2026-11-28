@@ -11,7 +11,8 @@ export const app = initializeApp(firebaseConfig);
 // App Check is required by Firebase AI Logic. On localhost a debug token is printed in the console:
 // register it in Firebase console → App Check → Apps → ⋮ → Manage debug tokens.
 if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
-  self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+  // A fixed token can be injected (automated tests); otherwise the SDK generates one per browser.
+  self.FIREBASE_APPCHECK_DEBUG_TOKEN = self.FIREBASE_APPCHECK_DEBUG_TOKEN || true;
 }
 try {
   initializeAppCheck(app, {
