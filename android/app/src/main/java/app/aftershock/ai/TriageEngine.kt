@@ -122,7 +122,7 @@ object TriageEngine {
     }
 
     /** Re-triage in the cloud a report classified by local rules (called when signal returns). */
-    suspend fun cloudRetriage(text: String, form: GuidedForm): Triage = runModel(cloudModel, text, form, 20_000).triage
+    suspend fun cloudRetriage(text: String, form: GuidedForm, timeoutMs: Long = 6_000): Triage = runModel(cloudModel, text, form, timeoutMs).triage
 
     private suspend fun runModel(model: GenerativeModel, text: String, form: GuidedForm, ms: Long): TriageResult {
         val response = withTimeout(ms) { model.generateContent(buildPrompt(text, form)) }

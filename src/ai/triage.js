@@ -132,6 +132,7 @@ export async function triageReport(text, form = {}) {
 
 /** Re-triage in the cloud a report that was classified by local rules (called when signal returns). */
 export async function cloudRetriage(text, form = {}) {
-  const { triage } = await runModel(cloudModel, text, form, 20000);
+  // Short wait: delivery comes first; if Gemini is slow the local triage is sent as is (never downgraded).
+  const { triage } = await runModel(cloudModel, text, form, 6000);
   return triage;
 }

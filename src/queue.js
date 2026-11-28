@@ -89,4 +89,4 @@ export async function flush() {
 }
 
 addEventListener("online", () => flush());
-setInterval(() => { if (pendingCount()) flush(); }, 20000);
+setInterval(() => { if (pendingCount()) flush(); }, 5000); // cheap: flush returns at once while offline

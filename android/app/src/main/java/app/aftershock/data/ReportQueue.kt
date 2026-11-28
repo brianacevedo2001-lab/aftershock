@@ -38,11 +38,17 @@ class ReportQueue(private val context: Context) {
 
     init {
         context.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { scope.launch { delay(1500); flush() } }
+            override fun onAvailable(network: Network) { scope.launch { flush() } }
             override fun onLost(network: Network) { _online.value = false }
-            override fun onCapabilitiesChanged(network: Network, caps: android.net.NetworkCapabilities) { _online.value = TriageEngine.isOnline(context) }
+            // Android confirms real internet ("validated") a few seconds after the network appears: send right then.
+            override fun onCapabilitiesChanged(network: Network, caps: android.net.NetworkCapabilities) {
+                val was = _online.value
+                _online.value = TriageEngine.isOnline(context)
+                if (!was && _online.value) scope.launch { flush() }
+            }
         })
-        scope.launch { while (true) { delay(20_000); if (_reports.value.any { it.syncStatus != "sent" }) flush() } }
+        // While something is waiting, retry every 5 s (cheap: flush returns at once without internet).
+        scope.launch { while (true) { delay(5_000); if (_reports.value.any { it.syncStatus != "sent" }) flush() } }
     }
 
 
@@ -84,7 +90,8 @@ class ReportQueue(private val context: Context) {
             try {
                 if (r.processedBy == Engine.LOCAL_RULES && r.cloudTriage == null) {
                     try {
-                        val cloud = TriageEngine.cloudRetriage(r.originalText, r.form)
+                        // Short wait: delivery comes first. If Gemini is slow, the local triage goes as is (never downgraded).
+                        val cloud = TriageEngine.cloudRetriage(r.originalText, r.form, timeoutMs = 6_000)
                         val severity = moreUrgent(r.incident.severity, cloud.severity) // never downgrade
                         r = r.copy(cloudTriage = cloud, priority = PRIORITY.getValue(severity), emergencyCode = buildEmergencyCode(cloud, severity))
                         update(r.reportId) { it.copy(cloudTriage = r.cloudTriage, priority = r.priority, emergencyCode = r.emergencyCode) }
