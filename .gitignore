@@ -37,3 +37,6 @@ src/firebase-config.js
 
 # Android Firebase config (download from Firebase console)
 android/app/google-services.json
+
+# Local Chrome profile for automated tests (Gemini Nano download lives here)
+.chrome-test-profile/

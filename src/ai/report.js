@@ -19,28 +19,20 @@ const ai = getAI(app, { backend: new GoogleAIBackend() });
 
 // ---------- 1. Esquema de salida (lo único que genera la IA) ----------
 
-export const INCIDENT_TYPES = [
-  "trapped_person", "structural_collapse", "fire", "gas_leak", "injured_person",
-  "missing_person", "flooding", "electrical_hazard", "medical_emergency", "safe_report", "other",
-];
-
-export const PROTOCOLS = [
-  "GAS_NO_SPARKS", "GAS_SHUT_VALVE_IF_SAFE", "DO_NOT_ENTER_STRUCTURE", "STAY_VISIBLE",
-  "MOVE_TO_OPEN_AREA", "CALL_OUT_TO_VICTIM", "DO_NOT_MOVE_INJURED", "APPLY_PRESSURE_BLEEDING",
-  "AVOID_POWER_LINES", "FIRE_EVACUATE_LOW", "HIGH_GROUND", "SAVE_BATTERY",
-];
+import { INCIDENT_TYPES, PROTOCOLS, SEVERITIES, VICTIM_STATUSES, RESOURCES } from "./schema.js";
+export { INCIDENT_TYPES, PROTOCOLS };
 
 const reportSchema = Schema.object({
   properties: {
     primary_incident: Schema.enumString({ enum: INCIDENT_TYPES }),
     secondary_risks: Schema.array({ items: Schema.enumString({ enum: INCIDENT_TYPES }) }),
-    severity: Schema.enumString({ enum: ["RED", "ORANGE", "YELLOW", "GREEN"] }),
+    severity: Schema.enumString({ enum: SEVERITIES }),
     people_affected: Schema.integer(),
     victim_relation: Schema.string(),
-    victim_status: Schema.enumString({ enum: ["conscious", "unconscious", "unknown", "deceased", "safe"] }),
+    victim_status: Schema.enumString({ enum: VICTIM_STATUSES }),
     explosion_risk: Schema.boolean(),
     resources_needed: Schema.array({
-      items: Schema.enumString({ enum: ["fire_rescue", "gas_control", "ambulance", "police", "structural_engineer", "shelter"] }),
+      items: Schema.enumString({ enum: RESOURCES }),
     }),
     protocols: Schema.array({ items: Schema.enumString({ enum: PROTOCOLS }) }),
     confidence: Schema.number(),

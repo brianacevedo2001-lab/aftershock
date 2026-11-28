@@ -5,9 +5,12 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "firebase": "firebase"
+    "firebase": "firebase",
+    "test": "node --test test/*.test.js",
+    "nano:check": "node tools/nano-check.mjs"
   },
   "devDependencies": {
-    "firebase-tools": "^15.37.0"
+    "firebase-tools": "^15.37.0",
+    "playwright": "^1.65.1"
   }
 }
