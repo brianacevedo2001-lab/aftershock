@@ -8,7 +8,7 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 </head>
 <body class="cmd">
   <!-- Loading screen: real steps (session, live reports, map, grouping); removed once the dashboard is ready -->
@@ -60,15 +60,35 @@
       <section class="card map-card">
         <div id="map" role="region" aria-label="Map"></div>
         <div class="map-vignette" aria-hidden="true"></div>
-        <div class="map-top"><div><h2 id="map-title"></h2><p id="map-sub"></p></div></div>
+        <div class="map-top"><div><p class="eyebrow"><i class="eyebrow-dot"></i><span id="eb-map"></span></p><h2 id="map-title"></h2><p id="map-sub"></p></div></div>
         <div class="map-foot" id="map-legend"></div>
       </section>
       <section class="card brief-card">
-        <div class="brief-head"><h2 id="brief-title"></h2><button class="btn small" id="brief-btn" type="button"></button></div>
+        <div class="brief-head"><div><p class="eyebrow"><i class="eyebrow-dot"></i><span id="eb-brief"></span></p><h2 id="brief-title"></h2></div><button class="btn small" id="brief-btn" type="button"></button></div>
         <div id="brief" class="brief"></div>
       </section>
     </div>
+    <div class="chart-grid">
+      <section class="card chart-card">
+        <div class="ch-head">
+          <div><p class="eyebrow"><i class="eyebrow-dot"></i><span id="eb-line"></span></p><h2 id="ch-line-title"></h2></div>
+          <div class="seg" id="ch-range" role="group"><span class="seg-glider" aria-hidden="true"></span>
+            <button type="button" data-range="h1"></button><button type="button" data-range="h6"></button><button type="button" data-range="h24"></button><button type="button" data-range="all"></button>
+          </div>
+        </div>
+        <div class="ch-legend"><span><i class="ln c1"></i><span id="lg-all"></span></span><span><i class="ln c2 dashed"></i><span id="lg-red"></span></span><span class="ch-hint mono" id="ch-hint"></span></div>
+        <div class="ch-plot"><canvas id="ch-line" role="img"></canvas><div class="ch-lens" id="ch-lens" hidden></div></div>
+      </section>
+      <section class="card bars-card">
+        <p class="eyebrow"><i class="eyebrow-dot"></i><span id="eb-bars"></span></p>
+        <h2 id="ch-bars-title"></h2>
+        <div class="mix" id="ch-mix"></div>
+        <div class="mix-legend" id="ch-mix-legend"></div>
+        <ul class="hbars" id="ch-bars"></ul>
+      </section>
+    </div>
     <section class="card table-card">
+      <p class="eyebrow tc-eyebrow"><i class="eyebrow-dot"></i><span id="eb-cases"></span></p>
       <h2 id="cases-title"></h2>
       <div class="filters" id="filters">
         <input type="search" id="f-q" class="f-search">

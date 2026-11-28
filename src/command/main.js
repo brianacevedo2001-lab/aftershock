@@ -14,6 +14,7 @@ import { createPager } from "../ui/pager.js";
 import { createSorter } from "../ui/sorter.js";
 import { dropdown } from "../ui/dropdown.js";
 import { icon } from "../icons.js";
+import { bucketize, createLineChart } from "./charts.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -97,6 +98,16 @@ function paintStatic() {
   fillSelect("#f-type", Object.entries(t("type")));
   sorter?.retitle();
   $("#map-title").textContent = t("map_title");
+  for (const k of ["eb_map", "eb_brief", "eb_cases", "eb_line", "eb_bars"]) $("#" + k.replace("_", "-")).textContent = t(k);
+  $("#ch-line-title").textContent = t("ch_line_title");
+  $("#ch-bars-title").textContent = t("ch_bars_title");
+  $("#lg-all").textContent = t("ch_all");
+  $("#lg-red").textContent = t("ch_red");
+  $("#ch-hint").textContent = t("ch_hint");
+  $("#ch-range").setAttribute("aria-label", t("ch_line_title"));
+  $("#ch-range").querySelectorAll("[data-range]").forEach((b) => (b.textContent = t("ranges")[b.dataset.range]));
+  lineChart?.setLabels({ all: t("ch_all"), red: t("ch_red") });
+  placeGlider();
   loader.paint();
 }
 function fillSelect(sel, pairs) {
@@ -208,9 +219,11 @@ function renderStats() {
   reports.forEach((r) => { if (r.processed_by in src) src[r.processed_by]++; });
   const total = Object.values(src).reduce((a, b) => a + b, 0) || 1;
   const people = open.reduce((s, c) => s + peopleOf(c), 0);
+  const lastHour = reports.filter((r) => Date.now() - Date.parse(r.timestamp) < 3600_000).length;
+  const badge = { 0: [`rose`, t("k_crit")(bySev.RED)], 1: [`positive`, t("k_hour")(lastHour)], 3: [`gold`, t("k_pct")(reports.length ? Math.round(((reports.length - clusters.length) / reports.length) * 100) : 0)] };
   const kpi = (i, ic, label, val, foot, extra = "") => `
     <div class="kpi ${extra}" style="--i:${i}">
-      <div class="hd"><span class="ic">${icon(ic, 16)}</span><span class="lbl">${label}</span></div>
+      <div class="hd"><span class="ic">${icon(ic, 16)}</span><span class="lbl">${label}</span>${badge[i] ? `<span class="kpi-badge ${badge[i][0]} mono">${badge[i][1]}</span>` : ""}</div>
       ${val === null ? "" : `<div class="val mono" data-v="${val}">${kpiShown ? val.toLocaleString(lang) : 0}</div>`}
       <div class="foot">${foot}</div>
     </div>`;
@@ -328,6 +341,79 @@ const sorter = createSorter(table, {
   })[key],
 });
 
+// ---------- charts ----------
+const RANGES = { h1: 3600_000, h6: 6 * 3600_000, h24: 24 * 3600_000, all: null };
+let range = (() => { try { return localStorage.getItem("aftershock.range") ?? "all"; } catch { return "all"; } })();
+if (!(range in RANGES)) range = "all";
+let lineChart = null, chartKey = "";
+const fmtClock = (ms) => new Date(ms).toLocaleTimeString(lang === "es" ? "es-CO" : "en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
+function placeGlider() {
+  const seg = $("#ch-range"), on = seg.querySelector(`[data-range="${range}"]`);
+  seg.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-pressed", String(b === on)));
+  const g = seg.querySelector(".seg-glider");
+  g.style.width = `${on.offsetWidth}px`;
+  g.style.transform = `translateX(${on.offsetLeft - 3}px)`;
+}
+$("#ch-range").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-range]");
+  if (!b || b.dataset.range === range) return;
+  range = b.dataset.range;
+  try { localStorage.setItem("aftershock.range", range); } catch {}
+  placeGlider();
+  renderCharts(true);
+});
+function renderCharts(replay = false) {
+  if (!lineChart) {
+    lineChart = createLineChart($("#ch-line"), $("#ch-lens"), { fmtTime: fmtClock, labels: { all: t("ch_all"), red: t("ch_red") } });
+    replay = true;
+    requestAnimationFrame(placeGlider);
+  }
+  const b = bucketize(reports, { rangeMs: RANGES[range], buckets: 24, severityOf: (r) => effectiveTriage(r).severity });
+  const key = `${range}:${b.all.join(",")}:${b.red.join(",")}`;
+  if (replay || key !== chartKey) lineChart.set(b, replay || !chartKey);
+  chartKey = key;
+  $("#ch-line").setAttribute("aria-label", `${t("ch_line_title")}: ${b.all.reduce((x, y) => x + y, 0)} · ${t("ch_red")}: ${b.red.reduce((x, y) => x + y, 0)}`);
+
+  // severity mix of open cases + incidents by type (all reports, effective triage)
+  const open = clusters.filter((c) => statusOf(c) !== "resolved");
+  const sevs = ["RED", "ORANGE", "YELLOW", "GREEN"];
+  const n = open.length || 1;
+  const mix = sevs.map((k) => [k, open.filter((c) => c.severity === k).length]);
+  const mixEl = $("#ch-mix");
+  if (mixEl.children.length !== 4) mixEl.innerHTML = sevs.map((k) => `<i style="--c:${SEV_COLOR[k]};flex-grow:0"></i>`).join("");
+  requestAnimationFrame(() => [...mixEl.children].forEach((el, k) => (el.style.flexGrow = mix[k][1])));
+  mixEl.setAttribute("aria-label", t("ch_mix"));
+  $("#ch-mix-legend").innerHTML = mix.map(([k, v]) => `<span><i style="--c:${SEV_COLOR[k]}"></i>${t("sev")[k]}<b class="mono">${Math.round((v / n) * 100)}%</b></span>`).join("");
+  const byType = {};
+  reports.forEach((r) => { const k = effectiveTriage(r).primary_incident; byType[k] = (byType[k] ?? 0) + 1; });
+  const rows = Object.entries(byType).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const max = rows[0]?.[1] ?? 1;
+  const ul = $("#ch-bars");
+  const keys = rows.map(([k]) => k).join();
+  if (ul.dataset.keys !== keys || ul.dataset.lang !== lang) {
+    ul.dataset.keys = keys; ul.dataset.lang = lang;
+    ul.innerHTML = rows.length ? rows.map(([k], i) => `<li style="--i:${i}" data-k="${k}"><div class="hb-top"><span>${t("type")[k] ?? k}</span><b class="mono"></b></div><div class="hb-track"><i style="width:0"></i></div></li>`).join("")
+      : `<li class="muted">${t("ch_empty")}</li>`;
+  }
+  requestAnimationFrame(() => rows.forEach(([k, v]) => {
+    const li = ul.querySelector(`[data-k="${k}"]`);
+    if (!li) return;
+    li.querySelector("b").textContent = `${v} · ${Math.round((v / reports.length) * 100)}%`;
+    li.querySelector("i").style.width = `${(v / max) * 100}%`;
+  }));
+}
+
+// Specular edge light that follows the cursor across the cards (fine pointers only).
+if (matchMedia("(pointer: fine)").matches) {
+  addEventListener("pointermove", (e) => {
+    for (const el of document.querySelectorAll("body.cmd .card, body.cmd .kpi")) {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--mx", `${e.clientX - r.left}px`);
+      el.style.setProperty("--my", `${e.clientY - r.top}px`);
+    }
+  }, { passive: true });
+}
+
 const expanded = new Set(); // cases whose reports are listed one by one in the table
 let justExpanded = null;
 function render() {
@@ -337,6 +423,7 @@ function render() {
   $("#f-clear").hidden = !filtersActive();
   $("#fl-dates").classList.toggle("on", Boolean(F.from.value || F.to.value));
   renderMap(filtered);
+  renderCharts();
   const page = pager.slice(sorter.apply(filtered));
   const fmtTime = (iso) => iso.replace("T", " ").slice(5, 16);
   const caseRow = (c) => {
