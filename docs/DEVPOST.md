@@ -1,6 +1,6 @@
 # AfterShock — Devpost submission
 
-**Tagline:** Emergency reports that keep working when the network is gone — hybrid AI on any phone.
+**Tagline:** AfterShock turns what someone says or types into an AI-triaged emergency report — on the phone, with no signal.
 
 **Platforms:** Android (native Kotlin) · Web (Chrome PWA)
 
