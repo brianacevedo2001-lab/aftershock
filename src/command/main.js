@@ -616,7 +616,10 @@ async function setStatus(list, status, msg) {
   // Responders may only touch triage fields (see firestore.rules). A case moves all its reports; a report moves alone.
   const batch = writeBatch(db);
   for (const r of list) {
-    batch.update(doc(db, "reports", r.report_id), { status, assigned_to: auth.currentUser.email ?? auth.currentUser.uid, updated_at: serverTimestamp() });
+    batch.update(doc(db, "reports", r.report_id), {
+      status, assigned_to: auth.currentUser.email ?? auth.currentUser.uid, updated_at: serverTimestamp(),
+      [`stage_times.${status}`]: serverTimestamp(), // when it entered this stage: drives the live stopwatches
+    });
   }
   try {
     await batch.commit();
@@ -656,6 +659,45 @@ $("#view-seg").addEventListener("click", (e) => {
 });
 
 let boardIntro = true;
+// ---------- stage stopwatches ----------
+const ms = (v) => (v?.toMillis ? v.toMillis() : typeof v === "string" ? Date.parse(v) : Number.isFinite(v) ? v : NaN);
+const firstReportAt = (c) => Math.min(...c.reports.map((r) => Date.parse(r.timestamp)));
+// When the case reached a stage: the first of its reports to get there (fallback: updated_at for older data).
+function reachedAt(c, stage) {
+  if (stage === "new") return firstReportAt(c);
+  const times = c.reports.map((r) => ms(r.stage_times?.[stage]) || (repStatus(r) === stage ? ms(r.updated_at) : NaN)).filter(Number.isFinite);
+  return times.length ? Math.min(...times) : NaN;
+}
+// Time in the CURRENT stage starts when the last report needed for it arrived there.
+function stageSince(c) {
+  const st = statusOf(c);
+  if (st === "new") return firstReportAt(c);
+  const times = c.reports.filter((r) => repStatus(r) === st).map((r) => ms(r.stage_times?.[st]) || ms(r.updated_at)).filter(Number.isFinite);
+  return times.length ? Math.max(...times) : firstReportAt(c);
+}
+const clock = (msecs) => {
+  const s = Math.max(0, Math.floor(msecs / 1000));
+  const p = (n) => String(n).padStart(2, "0");
+  return `${s >= 86400 ? `${Math.floor(s / 86400)}d ` : ""}${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
+};
+// Urgency thresholds (minutes) per severity: a RED case waiting 5 min is already critical.
+const SLA = { RED: [2, 5], ORANGE: [5, 15], YELLOW: [10, 30], GREEN: [15, 60] };
+function tickTimers() {
+  const now = Date.now();
+  document.querySelectorAll("[data-since]").forEach((el) => {
+    const since = Number(el.dataset.since);
+    const until = el.dataset.until ? Number(el.dataset.until) : now;
+    const elapsed = until - since;
+    const out = el.querySelector(".bt-time");
+    if (out) out.textContent = clock(elapsed);
+    if (el.dataset.until) return;
+    const [warn, crit] = SLA[el.dataset.sev] ?? SLA.ORANGE;
+    const m = elapsed / 60000;
+    el.classList.toggle("t-warn", m >= warn && m < crit);
+    el.classList.toggle("t-crit", m >= crit);
+  });
+}
+setInterval(tickTimers, 1000);
 // Exact time of the report + how long ago; the "ago" part refreshes itself every 30 s (no re-render needed).
 const fullTime = (iso) => new Date(iso).toLocaleString(lang === "es" ? "es-CO" : "en-US", { dateStyle: "medium", timeStyle: "short" });
 function agoLabel(iso) {
@@ -689,6 +731,7 @@ function renderBoard(list) {
     const k = STATUS_FLOW.indexOf(st);
     return `<article class="bcard sev-${c.severity}${open ? " open" : ""}${justOpened === rowKey("case", c.id) ? " opening" : ""}" data-case="${esc(c.id)}" draggable="true" style="--c:${SEV_COLOR[c.severity]}" tabindex="0" aria-expanded="${open}">
       <header class="bc-head"><span class="sev-dot" style="--c:${SEV_COLOR[c.severity]}"></span><b class="mono">${esc(c.lead.emergency_code)}</b><time class="bc-ago mono" data-ago="${esc(c.latest)}" datetime="${esc(c.latest)}" title="${esc(fullTime(c.latest))}">${agoLabel(c.latest)}</time></header>
+      ${stopwatch(c, st)}
       <p class="bc-type">${t("type")[tri.primary_incident]}</p>
       <p class="bc-quote">“${esc(c.lead.original_text)}”</p>
       <footer class="bc-foot">
@@ -721,6 +764,37 @@ function renderBoard(list) {
   });
 }
 
+function stopwatch(c, st) {
+  const resolved = st === "resolved";
+  const since = resolved ? firstReportAt(c) : stageSince(c);
+  const until = resolved ? reachedAt(c, "resolved") : NaN;
+  const frozen = resolved && Number.isFinite(until);
+  const [warn, crit] = SLA[c.severity] ?? SLA.ORANGE;
+  const m = ((frozen ? until : Date.now()) - since) / 60000;
+  const level = resolved ? " t-done" : m >= crit ? " t-crit" : m >= warn ? " t-warn" : "";
+  return `<div class="btimer${level}" data-since="${since}"${frozen ? ` data-until="${until}"` : ""} data-sev="${c.severity}">
+    <span class="bt-label">${resolved ? t("t_total") : t("t_in")(t("status_short")[st])}</span>
+    <span class="bt-time mono">${clock((frozen ? until : Date.now()) - since)}</span>
+  </div>`;
+}
+
+// How long the case spent in each stage: New → Acknowledged → Dispatched → Resolved.
+function stageTimeline(c) {
+  const cur = STATUS_FLOW.indexOf(statusOf(c));
+  const at = STATUS_FLOW.map((s) => reachedAt(c, s));
+  return `<ol class="stl">${STATUS_FLOW.map((s, i) => {
+    const start = at[i];
+    const end = i < cur ? at.slice(i + 1).find(Number.isFinite) : NaN;
+    const state = i < cur ? "past" : i === cur ? "now" : "next";
+    const live = state === "now" && s !== "resolved" && Number.isFinite(start);
+    const dur = state === "past" && Number.isFinite(start) && Number.isFinite(end) ? clock(end - start)
+      : s === "resolved" && state === "now" ? "✓" : "—";
+    return `<li class="stl-${state}" style="--s:${STATUS_COLOR[s]}"><span class="stl-name">${t("status_short")[s]}</span>${live
+      ? `<span class="stl-dur mono" data-since="${start}" data-sev="${c.severity}"><span class="bt-time">${clock(Date.now() - start)}</span></span>`
+      : `<span class="stl-dur mono">${dur}</span>`}</li>`;
+  }).join("")}</ol>`;
+}
+
 // Compact detail inside a board card: only what the card doesn't already show.
 function cardDetail(c) {
   const r = byNewest(c)[0];
@@ -737,6 +811,7 @@ function cardDetail(c) {
       ${STATUS_FLOW.map((s) => `<button type="button" data-status="${s}" data-key="${esc(key)}" aria-pressed="${s === st}">${t("status_short")[s]}</button>`).join("")}
     </div>
     <span class="dr-msg" role="status"></span>
+    ${stageTimeline(c)}
     <p class="bd-line">${esc(r.reporter?.name)} <span class="muted">· ${esc(r.reporter?.document)}</span>${gps ? ` · <a href="https://www.google.com/maps?q=${r.location.lat},${r.location.lng}" target="_blank" rel="noopener">📍 ${t("d_map_short")}</a>` : ` · <span class="muted">${t("d_no_gps")}</span>`}</p>
     <div class="bd-facts">
       ${fact(t("d_victim"), t("victim")[tri.victim_status] ?? "—")}

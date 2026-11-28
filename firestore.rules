@@ -30,9 +30,10 @@ service cloud.firestore {
       allow create: if signedIn() && validNewReport();
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isResponder());
       // Responders only touch triage fields; the citizen's original data stays immutable.
+      // stage_times.<status> = when the report entered each stage (drives the live stopwatches).
       allow update: if isResponder()
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'cluster_id', 'cloud_triage', 'assigned_to', 'updated_at']);
+             .hasOnly(['status', 'cluster_id', 'cloud_triage', 'assigned_to', 'updated_at', 'stage_times']);
       allow delete: if false;
     }
 
