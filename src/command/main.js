@@ -13,14 +13,64 @@ import { STR, STATUS_FLOW } from "./strings.js";
 import { createPager } from "../ui/pager.js";
 import { createSorter } from "../ui/sorter.js";
 import { dropdown } from "../ui/dropdown.js";
+import { icon } from "../icons.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const SEV_COLOR = { RED: "#e5383b", ORANGE: "#f77f00", YELLOW: "#f6c90e", GREEN: "#2db55d" };
+const SEV_COLOR = { RED: "#ff4d57", ORANGE: "#ff8a1f", YELLOW: "#f6c90e", GREEN: "#2fd27a" };
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- language ----------
 let lang = (() => { try { const s = localStorage.getItem("aftershock.lang"); if (s === "en" || s === "es") return s; } catch {} return navigator.language?.startsWith("es") ? "es" : "en"; })();
 const t = (k) => STR[lang][k] ?? STR.en[k];
+
+// ---------- loading screen: shows the real start-up steps, then fades/zooms away ----------
+const loader = (() => {
+  const el = $("#loader");
+  const t0 = performance.now();
+  let gone = !el, idx = 0, shown = 0;
+  const lis = () => [...$("#ld-steps").children];
+  return {
+    get active() { return !gone; },
+    paint() {
+      if (gone) return;
+      el.setAttribute("aria-label", t("ld_aria"));
+      $("#ld-eyebrow").textContent = t("ld_eyebrow");
+      $("#ld-count-l").textContent = t("ld_count");
+      lis().forEach((li, i) => (li.textContent = t("ld_steps")[i]));
+    },
+    step(pct, msgKey, i) {
+      if (gone) return;
+      idx = i;
+      $("#ld-bar").style.width = `${pct}%`;
+      $("#ld-pct").textContent = `${pct} %`;
+      $("#ld-msg").textContent = t(msgKey);
+      lis().forEach((li, k) => (li.className = k < i ? "ok" : k === i ? "act" : ""));
+    },
+    count(n) {
+      if (gone) return;
+      const from = shown, start = performance.now(), dur = reduceMotion.matches ? 0 : 1100;
+      shown = n;
+      const tick = (now) => {
+        const k = dur ? Math.min(1, (now - start) / dur) : 1;
+        $("#ld-count").textContent = Math.round(from + (n - from) * (1 - (1 - k) ** 3)).toLocaleString(lang);
+        if (k < 1 && !gone) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    },
+    async done(minMs = 0) {
+      if (gone) return;
+      if (minMs && !reduceMotion.matches) await sleep(Math.max(0, minMs - (performance.now() - t0)));
+      this.step(100, "ld_m_ready", 4);
+      await sleep(reduceMotion.matches ? 0 : 420);
+      gone = true;
+      el.classList.add("out");
+      document.documentElement.classList.remove("loading");
+      setTimeout(() => el.remove(), 1400);
+    },
+  };
+})();
 
 function paintStatic() {
   document.documentElement.lang = lang;
@@ -46,6 +96,8 @@ function paintStatic() {
   fillSelect("#f-status", STATUS_FLOW.map((s) => [s, t("status")[s]]));
   fillSelect("#f-type", Object.entries(t("type")));
   sorter?.retitle();
+  $("#map-title").textContent = t("map_title");
+  loader.paint();
 }
 function fillSelect(sel, pairs) {
   const el = $(sel), v = el.value;
@@ -65,13 +117,16 @@ onAuthStateChanged(auth, async (user) => {
   unsubscribe?.();
   unsubscribe = null;
   // Citizens on this browser are anonymous: they never see the dashboard.
-  if (!user || user.isAnonymous) return showLogin();
+  if (!user || user.isAnonymous) { await loader.done(); return showLogin(); }
+  loader.step(28, "ld_m_auth", 0);
   try {
     const ok = (await getDoc(doc(db, "responders", user.uid))).exists();
-    if (!ok) return showLogin(t("not_authorized")(user.uid));
+    if (!ok) { await loader.done(); return showLogin(t("not_authorized")(user.uid)); }
   } catch {
+    await loader.done();
     return showLogin(t("not_authorized")(user.uid));
   }
+  loader.step(44, "ld_m_reports", 1);
   showDash();
 });
 
@@ -104,60 +159,128 @@ function showDash() {
   $("#live").textContent = t("connecting");
   initMap();
   const q = query(collection(db, "reports"), orderBy("received_at", "desc"), limit(1000));
+  let first = true;
   unsubscribe = onSnapshot(q, (snap) => {
     reports = snap.docs.map((d) => d.data());
     clusters = clusterReports(reports);
     $("#live").className = "pill ok";
     render();
+    if (first) { first = false; bootFinish(); }
   }, (err) => {
     console.error(err);
+    loader.done().then(revealDash);
     $("#live").className = "pill off";
     $("#live").textContent = err.code ?? "error";
   });
+}
+
+// First data in: finish the loading steps, then fly the map to the cases.
+async function bootFinish() {
+  if (!loader.active) { revealDash(); return; }
+  loader.count(reports.length);
+  loader.step(66, "ld_m_map", 2);
+  await Promise.race([mapReady, sleep(6000)]);
+  loader.step(88, "ld_m_group", 3);
+  await sleep(reduceMotion.matches ? 0 : 450);
+  await loader.done(2600);
+  revealDash();
+}
+function revealDash() {
+  map?.invalidateSize();
+  fitMap(!reduceMotion.matches);
+  $("#dash").classList.add("revealed");
+  if (!kpiShown) countUp();
 }
 
 const statusOf = (c) => c.lead.status ?? "new";
 const sourceOf = (c) => c.lead.processed_by;
 const peopleOf = (c) => Math.max(...c.reports.map((r) => effectiveTriage(r).people_affected || 0));
 
-// ---------- stats ----------
+// ---------- stats (KPI cards; numbers count up the first time) ----------
+let kpiShown = false;
 function renderStats() {
   const open = clusters.filter((c) => statusOf(c) !== "resolved");
   const bySev = Object.fromEntries(["RED", "ORANGE", "YELLOW", "GREEN"].map((s) => [s, open.filter((c) => c.severity === s).length]));
   const src = { on_device: 0, in_cloud: 0, local_rules: 0 };
   reports.forEach((r) => { if (r.processed_by in src) src[r.processed_by]++; });
+  const total = Object.values(src).reduce((a, b) => a + b, 0) || 1;
   const people = open.reduce((s, c) => s + peopleOf(c), 0);
-  $("#stats").innerHTML = `
-    <div class="stat"><span class="stat-n">${open.length}</span><span class="stat-l">${t("stat_cases")}</span>
-      <span class="sev-mini">${Object.entries(bySev).map(([s, n]) => `<i style="--c:${SEV_COLOR[s]}" title="${t("sev")[s]}">${n}</i>`).join("")}</span></div>
-    <div class="stat"><span class="stat-n">${reports.length}</span><span class="stat-l">${t("stat_reports")}</span></div>
-    <div class="stat"><span class="stat-n">${people}</span><span class="stat-l">${t("stat_people")}</span></div>
-    <div class="stat"><span class="stat-n">${reports.length - clusters.length}</span><span class="stat-l">${t("stat_dupes")}</span></div>
-    <div class="stat wide"><span class="stat-l">${t("stat_ai")}</span>
-      <span class="src-bars">${Object.entries(src).map(([k, n]) => `<span class="src-${k}">${t("src")[k]}: <b>${n}</b></span>`).join("")}</span></div>`;
+  const kpi = (i, ic, label, val, foot, extra = "") => `
+    <div class="kpi ${extra}" style="--i:${i}">
+      <div class="hd"><span class="ic">${icon(ic, 16)}</span><span class="lbl">${label}</span></div>
+      ${val === null ? "" : `<div class="val mono" data-v="${val}">${kpiShown ? val.toLocaleString(lang) : 0}</div>`}
+      <div class="foot">${foot}</div>
+    </div>`;
+  $("#stats").innerHTML =
+    kpi(0, "alert", t("stat_cases"), open.length,
+      `<span class="sev-mini">${Object.entries(bySev).map(([s, n]) => `<i style="--c:${SEV_COLOR[s]}" title="${t("sev")[s]}">${n}</i>`).join("")}</span>`, "hot") +
+    kpi(1, "sent", t("stat_reports"), reports.length, t("k_reports_foot")) +
+    kpi(2, "people", t("stat_people"), people, t("k_people_foot")) +
+    kpi(3, "history", t("stat_dupes"), reports.length - clusters.length, t("k_dupes_foot")) +
+    kpi(4, "in_cloud", t("stat_ai"), null, `
+      <div class="src-stack" role="img" aria-label="${Object.entries(src).map(([k, n]) => `${t("src")[k]} ${n}`).join(", ")}">
+        ${Object.entries(src).map(([k, n]) => `<i class="s-${k}" style="width:${(n / total) * 100}%"></i>`).join("")}
+      </div>
+      <div class="src-legend">${Object.entries(src).map(([k, n]) => `<span class="s-${k}"><b class="mono">${n}</b> ${t("src")[k]}</span>`).join("")}</div>`, "wide");
   $("#live").textContent = t("live")(reports.length);
+  if (!kpiShown && !loader.active) countUp();
+}
+function countUp() {
+  kpiShown = true;
+  const els = [...$("#stats").querySelectorAll(".val[data-v]")];
+  const start = performance.now(), dur = reduceMotion.matches ? 0 : 1200;
+  const tick = (now) => {
+    const k = dur ? Math.min(1, (now - start) / dur) : 1;
+    els.forEach((el) => (el.textContent = Math.round(+el.dataset.v * (1 - (1 - k) ** 3)).toLocaleString(lang)));
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
-// ---------- map ----------
-let map, layer, fitted = false;
+// ---------- map: dark basemap (CARTO Dark Matter), glowing markers sized by number of reports ----------
+let map, layer, mapReady = Promise.resolve(), lastPts = [];
 function initMap() {
   if (map) return;
-  map = L.map("map", { zoomControl: true }).setView([4.8133, -75.6961], 13); // Pereira
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+  map = L.map("map", { zoomControl: false, attributionControl: true }).setView([4.8133, -75.6961], 12); // Pereira
+  L.control.zoom({ position: "bottomright" }).addTo(map);
+  const tiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+    subdomains: "abcd", maxZoom: 20,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
+  }).addTo(map);
+  mapReady = new Promise((r) => tiles.once("load", r));
   layer = L.layerGroup().addTo(map);
+}
+function fitMap(animate) {
+  if (!map || !lastPts.length) return;
+  const opts = { padding: [70, 70], maxZoom: 15 };
+  animate ? map.flyToBounds(lastPts, { ...opts, duration: 2.4, easeLinearity: 0.2 }) : map.fitBounds(lastPts, opts);
 }
 function renderMap(list) {
   if (!map) return;
   layer.clearLayers();
   const pts = [];
+  let noGps = 0;
+  const count = { RED: 0, ORANGE: 0, YELLOW: 0, GREEN: 0 };
   for (const c of list) {
-    if (!c.center) continue;
+    count[c.severity]++;
+    if (!c.center) { noGps++; continue; }
     pts.push([c.center.lat, c.center.lng]);
-    L.circleMarker([c.center.lat, c.center.lng], {
-      radius: 8 + Math.min(c.count, 10) * 2, color: "#fff", weight: 2, fillColor: SEV_COLOR[c.severity], fillOpacity: statusOf(c) === "resolved" ? 0.3 : 0.9,
-    }).bindTooltip(`${c.lead.emergency_code} · ${c.count}`).on("click", () => openDetail(c.id)).addTo(layer);
+    const st = statusOf(c);
+    const size = 16 + Math.min(c.count, 8) * 4;
+    const hot = st !== "resolved" && (c.severity === "RED" || c.severity === "ORANGE");
+    const cls = `mk${hot ? " hot" : ""}${st === "resolved" ? " done" : ""}${c.id === openId ? " sel" : ""}`;
+    L.marker([c.center.lat, c.center.lng], {
+      icon: L.divIcon({ className: "mk-wrap", iconSize: [size, size],
+        html: `<span class="${cls}" style="--c:${SEV_COLOR[c.severity]};--s:${size}px"><i></i><b>${c.count > 1 ? c.count : ""}</b></span>` }),
+      riseOnHover: true, zIndexOffset: (5 - c.priority) * 100, title: `${c.lead.emergency_code} · ${c.count}`,
+    }).bindTooltip(`<b>${esc(c.lead.emergency_code)}</b><br>${t("type")[effectiveTriage(c.lead).primary_incident]} · ${c.count} ${t("noun_reports")[c.count === 1 ? 0 : 1]}`, { direction: "top", offset: [0, -size / 2], className: "mk-tip" })
+      .on("click", () => openDetail(c.id)).addTo(layer);
   }
-  if (!fitted && pts.length) { map.fitBounds(pts, { padding: [30, 30], maxZoom: 16 }); fitted = true; }
+  const firstPts = !lastPts.length && pts.length;
+  lastPts = pts;
+  if (firstPts && !loader.active) fitMap(false);
+  $("#map-sub").textContent = t("map_sub")(pts.length, noGps);
+  $("#map-legend").innerHTML = Object.entries(count).map(([s, n]) => `<span><i style="--c:${SEV_COLOR[s]}"></i>${t("sev")[s]} <b class="mono">${n}</b></span>`).join("");
 }
 
 // ---------- filters ----------
@@ -229,7 +352,6 @@ $("#cases-body").addEventListener("click", (e) => { const b = e.target.closest("
 // ---------- detail: side panel (aside) that slides in; the table and map stay usable next to it ----------
 let openId = null, shownId = null, opener = null;
 const drawer = $("#detail"), scrim = $("#scrim");
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 function openDetail(id) {
   opener = document.activeElement;
@@ -380,3 +502,4 @@ ${lines}`;
 });
 
 paintStatic();
+loader.step(12, "ld_m_session", 0);

@@ -1,13 +1,41 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="loading">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111418">
+  <meta name="theme-color" content="#05070b">
   <title>AfterShock Command</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500&family=Instrument+Sans:wght@400;500;600;700&display=swap">
 </head>
 <body class="cmd">
+  <!-- Loading screen: real steps (session, live reports, map, grouping); removed once the dashboard is ready -->
+  <div id="loader" role="status" aria-live="polite">
+    <div class="ld-glow"></div>
+    <div class="ld-floor"></div>
+    <div class="ld-cols" aria-hidden="true">
+      <i style="--c:#2db55d;--h:46%;--k:3"></i><i style="--c:#f6c90e;--h:70%;--k:1"></i><i style="--c:#ff4d57;--h:100%;--k:0"></i><i style="--c:#f77f00;--h:78%;--k:2"></i><i style="--c:#4c9dff;--h:52%;--k:4"></i>
+    </div>
+    <div class="ld-flash"></div>
+    <div class="ld-core">
+      <div class="ld-logo" aria-hidden="true">
+        <div class="ld-track"></div><div class="ld-spin"></div><div class="ld-spin b"></div><div class="ld-wave"></div>
+        <div class="ld-badge"><svg viewBox="0 0 26 26"><path class="ck" pathLength="1" d="M2.5 14h4.2l2.4-5.5 4.2 10.5 3.1-8 2 3h5.1"/></svg></div>
+      </div>
+      <div class="ld-eyebrow" id="ld-eyebrow">Command center · Pereira</div>
+      <div class="ld-title">AfterShock Command</div>
+      <div class="ld-bar"><i id="ld-bar" style="width:8%"></i></div>
+      <div class="ld-meta"><span id="ld-msg">…</span><span class="mono" id="ld-pct">8 %</span></div>
+      <ul class="ld-steps" id="ld-steps"><li class="act"></li><li></li><li></li><li></li></ul>
+      <div class="ld-count"><b id="ld-count">0</b> <span id="ld-count-l"></span></div>
+    </div>
+  </div>
+  <script>
+    // Never leave the loading screen covering the app if something fails while starting.
+    setTimeout(function () { var l = document.getElementById("loader"); if (l) { l.classList.add("out"); document.documentElement.classList.remove("loading"); } }, 15000);
+  </script>
   <header class="bar">
     <div class="brand"><img src="/icon.svg" alt="" width="28" height="28"><span>AfterShock <small>Command</small></span></div>
     <span id="live" class="pill" role="status"></span>
@@ -29,7 +57,12 @@
   <main id="dash" class="dash" hidden>
     <section class="stats" id="stats" aria-live="polite"></section>
     <div class="dash-grid">
-      <section class="card map-card"><div id="map" role="region" aria-label="Map"></div></section>
+      <section class="card map-card">
+        <div id="map" role="region" aria-label="Map"></div>
+        <div class="map-vignette" aria-hidden="true"></div>
+        <div class="map-top"><div><h2 id="map-title"></h2><p id="map-sub"></p></div></div>
+        <div class="map-foot" id="map-legend"></div>
+      </section>
       <section class="card brief-card">
         <div class="brief-head"><h2 id="brief-title"></h2><button class="btn small" id="brief-btn" type="button"></button></div>
         <div id="brief" class="brief"></div>
