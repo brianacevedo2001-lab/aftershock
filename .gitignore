@@ -49,3 +49,6 @@ test-results/
 
 # local responder credentials for Playwright checks of the command center (never commit)
 .e2e-responder.json
+
+# Android App Check debug token (secret, local only)
+android/app/src/main/res/values/appcheck_debug.xml
