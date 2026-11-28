@@ -129,10 +129,11 @@ input, select, textarea {
 }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(90, 169, 255, .25); }
 button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.field { display: grid; gap: .3rem; margin-bottom: .6rem; font-size: .8rem; color: var(--muted); font-weight: 600; }
+.field { display: grid; align-content: start; gap: .3rem; margin-bottom: .6rem; font-size: .8rem; color: var(--muted); font-weight: 600; }
 .field.invalid input { border-color: var(--red); box-shadow: 0 0 0 3px rgba(255, 59, 71, .2); }
 .row { display: flex; gap: .6rem; }
-.row > .field { flex: 1; }
+.row > .field { flex: 1; grid-template-rows: 1fr auto; } /* labels of different length: inputs stay on one line */
+.row > .field > span { align-self: end; }
 .row > .narrow { flex: 0 0 6rem; }
 label { display: grid; gap: .3rem; font-size: .9rem; color: var(--muted); }
 
