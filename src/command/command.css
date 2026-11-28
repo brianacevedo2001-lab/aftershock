@@ -120,3 +120,6 @@ th.sort-desc .sort-btn::after { content: "▼"; opacity: 1; font-size: .7em; }
   .pager { justify-content: center; }
   .pg-info { width: 100%; text-align: center; }
 }
+
+/* custom select arrow (styles.css) needs room on the compact controls */
+.filters select, .pg-size select { padding-right: 1.8rem; background-position: right .45rem center; background-size: 14px; }
