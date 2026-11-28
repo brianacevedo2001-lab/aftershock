@@ -30,6 +30,8 @@ class S(val es: Boolean) {
     val tapToSpeak = p("Toca y habla", "Tap and speak")
     val voiceSub = p("Cuenta lo que ves, sin escribir", "Say what you see, no typing needed")
     val dictationUnavailable = p("El dictado no está disponible en este equipo. Escribe o usa los botones.", "Dictation is not available on this phone. Type or use the buttons.")
+    val listening = p("Escuchando… toca para terminar", "Listening… tap to finish")
+    val dictationOffline = p("No se entendió el audio. Si estás sin internet, prepara la voz en español en Ajustes → Idioma → Voz sin conexión. Mientras tanto escribe o usa los botones.", "Could not recognize the audio. Without internet, download offline speech in Settings → Language. Meanwhile type or use the buttons.")
     val people = p("Personas afectadas", "People affected")
     val send = p("Enviar reporte", "Send report")
     val sosHint = p("Funciona sin señal", "Works without signal")

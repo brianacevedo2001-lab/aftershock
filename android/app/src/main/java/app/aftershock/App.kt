@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import app.aftershock.ai.TriageEngine
 import app.aftershock.data.Location
 import app.aftershock.data.Profile
 import app.aftershock.data.ReportQueue
@@ -31,6 +32,12 @@ class App : Application() {
         // the debug token printed in logcat is registered in the Firebase console / CLI.
         Firebase.appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance())
         queue = ReportQueue(this)
+        // Once, while there is signal: ask Android to download the offline speech pack for dictation.
+        val prefs = getSharedPreferences("aftershock", MODE_PRIVATE)
+        if (!prefs.getBoolean("voicePrepared", false) && TriageEngine.isOnline(this)) {
+            Dictation(this).prepareOffline(java.util.Locale.getDefault().language == "es")
+            prefs.edit().putBoolean("voicePrepared", true).apply()
+        }
     }
 }
 

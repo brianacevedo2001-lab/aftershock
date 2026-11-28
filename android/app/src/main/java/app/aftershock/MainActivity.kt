@@ -231,7 +231,11 @@ private fun Onboarding(s: S, existing: Profile?, onDone: (Profile) -> Unit) {
     var docType by remember { mutableStateOf(existing?.docType ?: "CC") }
     var doc by remember { mutableStateOf(existing?.docNumber.orEmpty()) }
     var phone by remember { mutableStateOf(existing?.phone.orEmpty()) }
-    val perms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onDone(Profile(name, docType, doc, phone)) }
+    val ctx = LocalContext.current
+    val perms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        Dictation(ctx).prepareOffline(s.es) // download the offline voice pack now, while there is signal
+        onDone(Profile(name, docType, doc, phone))
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(s.obTitle, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Txt)
         Text(s.obSub, color = Muted, fontSize = 14.sp)
@@ -324,28 +328,42 @@ private fun ReportScreen(
     val ctx = LocalContext.current
     var error by remember { mutableStateOf<String?>(null) }
     var listening by remember { mutableStateOf(false) }
-    val dictate = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        listening = false
-        res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { said -> onText(listOf(text, said).filter { it.isNotBlank() }.joinToString(" ")) }
+    val dictation = remember { Dictation(ctx) }
+    DisposableEffect(Unit) { onDispose { dictation.stop() } }
+    val base = remember { mutableStateOf("") }
+    fun listen() {
+        if (listening) { dictation.stop(); listening = false; return }
+        if (!dictation.available) { error = s.dictationUnavailable; return }
+        base.value = text
+        listening = true; error = null
+        vibrate(ctx, longArrayOf(0, 20))
+        val join = { said: String -> listOf(base.value, said).filter { it.isNotBlank() }.joinToString(" ") }
+        dictation.start(s.es,
+            onPartial = { onText(join(it)) },
+            onFinal = { onText(join(it)) },
+            onEnd = { err -> listening = false; if (err != null && err != android.speech.SpeechRecognizer.ERROR_NO_MATCH && err != android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT) error = s.dictationOffline })
     }
+    val micPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) listen() else error = s.dictationUnavailable }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        GlassCard(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+        GlassCard(Modifier.fillMaxWidth().weight(1f)) {
             Text(s.whatHappening, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Txt)
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 text, { onText(it.take(1000)); error = null }, placeholder = { Text(s.placeholder, color = Muted) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp, max = 140.dp), shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f).heightIn(min = 64.dp), shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Accent, unfocusedBorderColor = Line, focusedContainerColor = Color(0xB3080B10), unfocusedContainerColor = Color(0xB3080B10)),
             )
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MicButton(listening) {
-                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (s.es) "es-CO" else "en-US").putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                    runCatching { listening = true; vibrate(ctx, longArrayOf(0, 20)); dictate.launch(intent) }.onFailure { listening = false; error = s.dictationUnavailable }
+                    val granted = androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (granted) listen() else micPerm.launch(Manifest.permission.RECORD_AUDIO)
                 }
                 Spacer(Modifier.width(14.dp))
-                Column { Text(s.tapToSpeak, fontWeight = FontWeight.Bold, color = Txt); Text(s.voiceSub, color = Muted, fontSize = 12.sp) }
+                Column {
+                    Text(if (listening) s.listening else s.tapToSpeak, fontWeight = FontWeight.Bold, color = if (listening) Color(0xFFFF8A92) else Txt)
+                    Text(s.voiceSub, color = Muted, fontSize = 12.sp)
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -372,7 +390,6 @@ private fun ReportScreen(
             }
         }
         error?.let { Text(it, color = Red, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-        Spacer(Modifier.weight(1f, fill = true))
         SosButton(s.send) { if (text.isBlank() && !form.any) error = s.needInput else onSend() }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.WifiOff, null, tint = Muted, modifier = Modifier.size(13.dp)); Spacer(Modifier.width(4.dp)); Text(s.sosHint, color = Muted, fontSize = 12.sp)
