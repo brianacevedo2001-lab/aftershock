@@ -107,6 +107,8 @@ sequenceDiagram
 
 ## 🖥️ Command center for responders
 
+<p align="center"><img src="docs/assets/demo-command.gif" alt="Command center: loading screen, live dark map of Pereira with pulsing cases, KPIs, reports-over-time and incidents-by-type charts, and the Kanban board where every case has a live per-stage stopwatch" width="100%"></p>
+
 - 🗺️ **Live dark map** of Pereira with glowing markers sized by number of reports (red cases pulse).
 - 🧩 **Duplicates grouped** into one case (same or related incident within 150 m and 45 min).
 - 📈 **Reports over time** and **incidents by type** charts, plus an **AI situation brief** written by Gemini.
