@@ -612,10 +612,8 @@ details[open] .chev { transform: rotate(-135deg); }
 .btimer.t-crit { --t: #ff4d57; }
 .btimer.t-done { --t: var(--muted); }
 .btimer.t-done .bt-time { text-shadow: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .btimer.t-crit { animation: t-alarm 1s ease-in-out infinite; }
-  @keyframes t-alarm { 50% { background: color-mix(in srgb, #ff4d57 24%, transparent); box-shadow: 0 0 18px -4px #ff4d57; } }
-}
+/* critical: steady stronger red, no blinking */
+.btimer.t-crit { background: color-mix(in srgb, #ff4d57 18%, transparent); box-shadow: 0 0 16px -6px #ff4d57; }
 /* stage timeline inside the open card */
 .stl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
 .stl li { display: grid; gap: .1rem; padding: .35rem .4rem .3rem; border-radius: 8px; background: rgba(255, 255, 255, .03); border-top: 2px solid rgba(255, 255, 255, .08); min-width: 0; }
