@@ -656,6 +656,17 @@ $("#view-seg").addEventListener("click", (e) => {
 });
 
 let boardIntro = true;
+// Exact time of the report + how long ago; the "ago" part refreshes itself every 30 s (no re-render needed).
+const fullTime = (iso) => new Date(iso).toLocaleString(lang === "es" ? "es-CO" : "en-US", { dateStyle: "medium", timeStyle: "short" });
+function agoLabel(iso) {
+  const d = new Date(iso);
+  const mins = Math.max(0, Math.floor((Date.now() - d.getTime()) / 60000));
+  const hhmm = d.toLocaleTimeString(lang === "es" ? "es-CO" : "en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const sameDay = d.toDateString() === new Date().toDateString();
+  const day = sameDay ? "" : ` ${d.toLocaleDateString(lang === "es" ? "es-CO" : "en-US", { day: "2-digit", month: "2-digit" })}`;
+  return `${hhmm}${day} · ${t("ago")(mins)}`;
+}
+setInterval(() => document.querySelectorAll("[data-ago]").forEach((el) => (el.textContent = agoLabel(el.dataset.ago))), 30_000);
 const lastCol = new Map(); // case id → column it was drawn in
 const STATUS_COLOR = { new: "#f43f5e", acknowledged: "#f59e0b", dispatched: "#38bdf8", resolved: "#10b981" };
 function renderBoard(list) {
@@ -676,9 +687,8 @@ function renderBoard(list) {
     const tri = effectiveTriage(c.lead);
     const open = openRows.has(rowKey("case", c.id));
     const k = STATUS_FLOW.indexOf(st);
-    const mins = Math.max(0, Math.round((now - Date.parse(c.latest)) / 60000));
     return `<article class="bcard sev-${c.severity}${open ? " open" : ""}${justOpened === rowKey("case", c.id) ? " opening" : ""}" data-case="${esc(c.id)}" draggable="true" style="--c:${SEV_COLOR[c.severity]}" tabindex="0" aria-expanded="${open}">
-      <header class="bc-head"><span class="sev-dot" style="--c:${SEV_COLOR[c.severity]}"></span><b class="mono">${esc(c.lead.emergency_code)}</b><span class="bc-ago mono">${t("ago")(mins)}</span></header>
+      <header class="bc-head"><span class="sev-dot" style="--c:${SEV_COLOR[c.severity]}"></span><b class="mono">${esc(c.lead.emergency_code)}</b><time class="bc-ago mono" data-ago="${esc(c.latest)}" datetime="${esc(c.latest)}" title="${esc(fullTime(c.latest))}">${agoLabel(c.latest)}</time></header>
       <p class="bc-type">${t("type")[tri.primary_incident]}</p>
       <p class="bc-quote">“${esc(c.lead.original_text)}”</p>
       <footer class="bc-foot">
