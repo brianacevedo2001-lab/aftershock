@@ -192,7 +192,10 @@ function revealDash() {
   if (!kpiShown) countUp();
 }
 
-const statusOf = (c) => c.lead.status ?? "new";
+// Each report has its own status; a case is as far along as its least-advanced report.
+const repStatus = (r) => r.status ?? "new";
+const statusOf = (c) => STATUS_FLOW[Math.min(...c.reports.map((r) => STATUS_FLOW.indexOf(repStatus(r))))];
+const byNewest = (c) => [...c.reports].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
 const sourceOf = (c) => c.lead.processed_by;
 const peopleOf = (c) => Math.max(...c.reports.map((r) => effectiveTriage(r).people_affected || 0));
 
@@ -275,13 +278,13 @@ function renderMap(list) {
     const st = statusOf(c);
     const size = 16 + Math.min(c.count, 8) * 4;
     const hot = st !== "resolved" && (c.severity === "RED" || c.severity === "ORANGE");
-    const cls = `mk${hot ? " hot" : ""}${st === "resolved" ? " done" : ""}${c.id === openId ? " sel" : ""}`;
+    const cls = `mk${hot ? " hot" : ""}${st === "resolved" ? " done" : ""}${sel && (sel.id === c.id || c.reports.some((r) => r.report_id === sel.id)) ? " sel" : ""}`;
     L.marker([c.center.lat, c.center.lng], {
       icon: L.divIcon({ className: "mk-wrap", iconSize: [size, size],
         html: `<span class="${cls}" style="--c:${SEV_COLOR[c.severity]};--s:${size}px"><i></i><b>${c.count > 1 ? c.count : ""}</b></span>` }),
       riseOnHover: true, zIndexOffset: (5 - c.priority) * 100, title: `${c.lead.emergency_code} · ${c.count}`,
     }).bindTooltip(`<b>${esc(c.lead.emergency_code)}</b><br>${t("type")[effectiveTriage(c.lead).primary_incident]} · ${c.count} ${t("noun_reports")[c.count === 1 ? 0 : 1]}`, { direction: "top", offset: [0, -size / 2], className: "mk-tip" })
-      .on("click", () => openDetail(c.id)).addTo(layer);
+      .on("click", () => openDetail({ kind: "case", id: c.id })).addTo(layer);
   }
   const firstPts = !lastPts.length && pts.length;
   lastPts = pts;
@@ -325,6 +328,8 @@ const sorter = createSorter(table, {
   })[key],
 });
 
+const expanded = new Set(); // cases whose reports are listed one by one in the table
+let justExpanded = null;
 function render() {
   if ($("#dash").hidden) return;
   renderStats();
@@ -334,35 +339,70 @@ function render() {
   renderMap(filtered);
   const page = pager.slice(sorter.apply(filtered));
   const fmtTime = (iso) => iso.replace("T", " ").slice(5, 16);
-  $("#cases-body").innerHTML = page.length
-    ? page.map((c) => {
-      const tri = effectiveTriage(c.lead);
-      const st = statusOf(c);
-      return `<tr class="sev-row-${c.severity}">
+  const caseRow = (c) => {
+    const tri = effectiveTriage(c.lead);
+    const st = statusOf(c);
+    const exp = expanded.has(c.id);
+    const count = c.count > 1
+      ? `<button type="button" class="xp" data-xp="${esc(c.id)}" aria-expanded="${exp}" title="${t(exp ? "xp_hide" : "xp_show")}" aria-label="${t(exp ? "xp_hide" : "xp_show")}"><span class="mono">${c.count}</span><span class="chev" aria-hidden="true"></span></button>`
+      : c.count;
+    return `<tr class="case-row${exp ? " expanded" : ""}">
         <td><button class="btn small" data-open="${esc(c.id)}">${t("view")}</button></td>
         <td><span class="sev-dot" style="--c:${SEV_COLOR[c.severity]}"></span>${t("sev")[c.severity]}</td>
         <td class="mono">${esc(c.lead.emergency_code)}</td>
         <td>${t("type")[tri.primary_incident]}</td>
-        <td class="num">${c.count}</td>
+        <td class="num">${count}</td>
         <td class="num">${peopleOf(c)}</td>
         <td><span class="st st-${st}">${t("status")[st]}</span></td>
         <td><span class="src-tag src-${sourceOf(c)}">${t("src")[sourceOf(c)]}</span>${c.lead.cloud_triage ? " ☁" : ""}</td>
         <td class="mono">${fmtTime(c.latest)}</td>
       </tr>`;
-    }).join("")
+  };
+  const reportRow = (r, k, list, c) => {
+    const tri = effectiveTriage(r);
+    const st = repStatus(r);
+    return `<tr class="sub-row${k === list.length - 1 ? " last" : ""}${justExpanded === c.id ? " enter" : ""}" style="--i:${k}">
+        <td><button class="btn small ghost" data-open-r="${esc(r.report_id)}">${t("view")}</button></td>
+        <td><span class="tree" aria-hidden="true"></span><span class="sev-dot" style="--c:${SEV_COLOR[tri.severity]}"></span>${t("sev")[tri.severity]}</td>
+        <td class="mono">${esc(r.emergency_code)}</td>
+        <td class="sub-txt" title="${esc(r.original_text)}">“${esc(r.original_text)}”</td>
+        <td class="num"><span class="muted mono">${k + 1}/${list.length}</span></td>
+        <td class="num">${tri.people_affected ?? r.guided_form?.people ?? "—"}</td>
+        <td><span class="st st-${st}">${t("status")[st]}</span></td>
+        <td><span class="src-tag src-${r.processed_by}">${t("src")[r.processed_by]}</span>${r.cloud_triage ? " ☁" : ""}</td>
+        <td class="mono">${fmtTime(r.timestamp)}</td>
+      </tr>`;
+  };
+  $("#cases-body").innerHTML = page.length
+    ? page.map((c) => caseRow(c) + (expanded.has(c.id) ? byNewest(c).map((r, k, list) => reportRow(r, k, list, c)).join("") : "")).join("")
     : `<tr><td colspan="9" class="empty">${clusters.length ? t("none") : t("no_data")}</td></tr>`;
-  if (openId) renderDetail();
+  justExpanded = null;
+  if (sel) renderDetail();
   else markOpenRow();
 }
-$("#cases-body").addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) openDetail(b.dataset.open); });
+$("#cases-body").addEventListener("click", (e) => {
+  const xp = e.target.closest("[data-xp]");
+  if (xp) {
+    const id = xp.dataset.xp;
+    if (expanded.has(id)) expanded.delete(id); else { expanded.add(id); justExpanded = id; }
+    return render();
+  }
+  const b = e.target.closest("[data-open]");
+  if (b) return openDetail({ kind: "case", id: b.dataset.open });
+  const r = e.target.closest("[data-open-r]");
+  if (r) openDetail({ kind: "report", id: r.dataset.openR });
+});
 
 // ---------- detail: side panel (aside) that slides in; the table and map stay usable next to it ----------
-let openId = null, shownId = null, opener = null;
+// sel = { kind: "case", id: <case id> } shows every report of the case and moves them together;
+// sel = { kind: "report", id: <report id> } handles one report on its own, with ‹ › to walk the case.
+let sel = null, shownKey = null, opener = null;
 const drawer = $("#detail"), scrim = $("#scrim");
 
-function openDetail(id) {
-  opener = document.activeElement;
-  openId = id;
+function openDetail(next) {
+  if (!drawer.hidden && sel?.kind === next.kind && sel?.id === next.id) return;
+  if (drawer.hidden) opener = document.activeElement;
+  sel = next;
   renderDetail();
   if (drawer.hidden) {
     drawer.hidden = false; scrim.hidden = false;
@@ -373,7 +413,7 @@ function openDetail(id) {
 }
 function closeDetail() {
   if (drawer.hidden) return;
-  openId = shownId = null;
+  sel = shownKey = null;
   drawer.classList.remove("in"); scrim.classList.remove("in");
   document.body.classList.remove("aside-open");
   const done = () => { if (!drawer.classList.contains("in")) { drawer.hidden = true; scrim.hidden = true; } };
@@ -383,10 +423,26 @@ function closeDetail() {
 }
 $("#d-close").addEventListener("click", closeDetail);
 scrim.addEventListener("click", closeDetail);
-addEventListener("keydown", (e) => { if (e.key === "Escape" && !drawer.hidden) closeDetail(); });
+addEventListener("keydown", (e) => {
+  if (drawer.hidden) return;
+  if (e.key === "Escape") closeDetail();
+  if (sel?.kind === "report" && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.target.closest("input, select, textarea")) step(e.key === "ArrowRight" ? 1 : -1);
+});
 function markOpenRow() {
-  $("#cases-body").querySelectorAll("tr").forEach((tr) => tr.classList.toggle("is-open", Boolean(openId) && tr.querySelector(`[data-open="${CSS.escape(openId)}"]`) != null));
+  const attr = sel?.kind === "report" ? "data-open-r" : "data-open";
+  $("#cases-body").querySelectorAll("tr").forEach((tr) => tr.classList.toggle("is-open", Boolean(sel) && tr.querySelector(`[${attr}="${CSS.escape(sel.id)}"]`) != null));
 }
+let navDir = 0;
+function step(dir) {
+  const c = clusters.find((x) => x.reports.some((r) => r.report_id === sel.id));
+  if (!c) return;
+  const list = byNewest(c);
+  const k = list.findIndex((r) => r.report_id === sel.id);
+  navDir = dir;
+  openDetail({ kind: "report", id: list[(k + dir + list.length) % list.length].report_id });
+}
+$("#d-prev").addEventListener("click", () => step(-1));
+$("#d-next").addEventListener("click", () => step(1));
 
 function reportCard(r, i, total) {
   const tri = effectiveTriage(r);
@@ -429,43 +485,59 @@ function reportCard(r, i, total) {
 }
 
 function renderDetail() {
-  const c = clusters.find((x) => x.id === openId || x.reports.some((r) => r.report_id === openId));
-  if (!c) { if (openId) closeDetail(); return; }
-  openId = c.id;
-  const fresh = shownId !== c.id; // a different case: animate in; a live update: keep scroll and folds
-  const st = statusOf(c);
-  const tri = effectiveTriage(c.lead);
-  $("#dw-head").className = `dw-head sev-${c.severity}`;
-  $("#d-kicker").textContent = `${t("sev")[c.severity]} · ${t("type")[tri.primary_incident]} · ${c.count} ${t("noun_reports")[c.count === 1 ? 0 : 1]}`;
-  $("#d-title").textContent = c.lead.emergency_code;
+  const c = sel.kind === "case"
+    ? clusters.find((x) => x.id === sel.id)
+    : clusters.find((x) => x.reports.some((r) => r.report_id === sel.id));
+  if (!c) { closeDetail(); return; }
+  const list = byNewest(c);
+  const one = sel.kind === "report" ? list.find((r) => r.report_id === sel.id) : null;
+  const key = `${sel.kind}:${sel.id}`;
+  const fresh = shownKey !== key; // another case/report: animate in; a live update: keep scroll and folds
+  const st = one ? repStatus(one) : statusOf(c);
+  const tri = effectiveTriage(one ?? c.lead);
+  const sev = one ? tri.severity : c.severity;
+  $("#dw-head").className = `dw-head sev-${sev}`;
+  $("#d-kicker").textContent = one
+    ? `${t("d_report_of")(list.indexOf(one) + 1, list.length)} · ${t("type")[tri.primary_incident]}`
+    : `${t("sev")[c.severity]} · ${t("type")[tri.primary_incident]} · ${c.count} ${t("noun_reports")[c.count === 1 ? 0 : 1]}`;
+  $("#d-title").textContent = (one ?? c.lead).emergency_code;
   $("#d-close").setAttribute("aria-label", t("d_close"));
+  $("#d-nav").hidden = !one || list.length < 2;
+  $("#d-pos").textContent = one ? `${list.indexOf(one) + 1}/${list.length}` : "";
+  $("#d-prev").setAttribute("aria-label", t("d_prev"));
+  $("#d-next").setAttribute("aria-label", t("d_next"));
   $("#d-status").setAttribute("aria-label", t("d_set_status"));
+  $("#d-status").title = one ? "" : t("d_case_note");
   $("#d-status").style.setProperty("--s", STATUS_FLOW.indexOf(st));
   $("#d-status").innerHTML = `<span class="seg-ink" aria-hidden="true"></span>` + STATUS_FLOW.map((s) =>
     `<button type="button" data-status="${s}" aria-pressed="${s === st}">${t("status")[s]}</button>`).join("");
   const body = $("#detail-body");
   const keepOpen = new Set([...body.querySelectorAll("details[open]")].map((d) => d.dataset.rid));
   const scroll = body.scrollTop;
-  const reports = [...c.reports].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
-  body.innerHTML = reports.map((r, i) => reportCard(r, i, reports.length)).join("");
+  body.innerHTML = (one ? [one] : list).map((r, i, arr) => reportCard(r, i, arr.length)).join("")
+    + (one && list.length > 1 ? `<button type="button" class="btn small dw-case" id="d-case">${t("d_whole_case")} (${list.length})</button>` : "");
+  $("#d-case")?.addEventListener("click", () => openDetail({ kind: "case", id: c.id }));
   if (fresh) {
     $("#d-msg").textContent = "";
     body.scrollTop = 0;
-    drawer.classList.remove("swap"); void drawer.offsetWidth; drawer.classList.add("swap");
+    drawer.classList.remove("swap", "go-next", "go-prev"); void drawer.offsetWidth;
+    drawer.classList.add("swap", navDir > 0 ? "go-next" : navDir < 0 ? "go-prev" : "swap");
   } else {
     body.querySelectorAll("details").forEach((d) => (d.open = keepOpen.has(d.dataset.rid)));
     body.scrollTop = scroll;
   }
-  shownId = c.id;
-  $("#d-status").querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => setStatus(c, b.dataset.status)));
+  navDir = 0;
+  shownKey = key;
+  $("#d-status").querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => setStatus(one ? [one] : c.reports, b.dataset.status)));
+  if (one && !expanded.has(c.id)) { expanded.add(c.id); render(); return; } // show the report's row in the table
   markOpenRow();
 }
 
-async function setStatus(c, status) {
+async function setStatus(list, status) {
   $("#d-status").style.setProperty("--s", STATUS_FLOW.indexOf(status));
-  // Responders may only touch triage fields (see firestore.rules); every report in the case moves together.
+  // Responders may only touch triage fields (see firestore.rules). A case moves all its reports; a report moves alone.
   const batch = writeBatch(db);
-  for (const r of c.reports) {
+  for (const r of list) {
     batch.update(doc(db, "reports", r.report_id), { status, assigned_to: auth.currentUser.email ?? auth.currentUser.uid, updated_at: serverTimestamp() });
   }
   try {

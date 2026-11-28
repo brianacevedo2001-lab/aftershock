@@ -257,6 +257,38 @@ th.sort-desc .sort-btn::after { content: "▼"; opacity: 1; font-size: .7em; }
 
 /* ---------- case detail: side panel ---------- */
 .cases tbody tr.is-open { background: #1c2533; box-shadow: inset 3px 0 0 var(--accent); }
+/* grouped case: count button expands the reports underneath, one row each */
+.xp { display: inline-flex; align-items: center; gap: .45rem; padding: .2rem .55rem .2rem .65rem; border-radius: 99px; border: 1px solid rgba(76, 157, 255, .4);
+  background: rgba(76, 157, 255, .12); color: #cfe3ff; font: inherit; font-weight: 700; cursor: pointer; transition: background-color .2s, border-color .2s; }
+.xp:hover { background: rgba(76, 157, 255, .22); border-color: var(--accent); }
+.xp .chev { width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+.xp[aria-expanded="true"] .chev { transform: translateY(1px) rotate(-135deg); }
+.cases tbody tr.case-row.expanded { background: rgba(76, 157, 255, .06); }
+.cases tbody tr.sub-row { background: rgba(8, 11, 16, .55); font-size: .85rem; }
+.cases tbody tr.sub-row td { border-bottom-color: rgba(150, 175, 210, .06); padding-block: .4rem; }
+.cases tbody tr.sub-row.last td { border-bottom-color: var(--line); }
+.cases tbody tr.sub-row:hover { background: #18202b; }
+.cases tbody tr.sub-row.is-open { background: #1c2533; }
+.sub-txt { max-width: 260px; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+.tree { display: inline-block; width: 14px; height: 1.1em; margin-right: .45rem; vertical-align: -2px; border-left: 2px solid var(--line-2); border-bottom: 2px solid var(--line-2); border-bottom-left-radius: 6px; transform: translateY(-.35em); }
+.btn.ghost { background: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  .cases tbody tr.sub-row.enter td { animation: sub-in .42s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i, 0) * 40ms); }
+  @keyframes sub-in { from { opacity: 0; transform: translateY(-6px); } }
+}
+/* panel: walk the reports of a case */
+.dw-nav { display: flex; align-items: center; gap: .25rem; flex: none; margin-top: .1rem; }
+.dw-navbtn { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; border: 0; color: inherit; background: rgba(0, 0, 0, .22); cursor: pointer; transition: background-color .2s, transform .15s; }
+.dw-navbtn:hover { background: rgba(0, 0, 0, .35); }
+.dw-navbtn:active { transform: scale(.9); }
+.dw-pos { min-width: 3.2ch; text-align: center; font-size: .8rem; font-weight: 600; }
+.dw-case { align-self: center; margin-top: .2rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .drawer.swap.go-next .rep-card { animation: from-right .45s cubic-bezier(.22, 1, .36, 1) both; }
+  .drawer.swap.go-prev .rep-card { animation: from-left .45s cubic-bezier(.22, 1, .36, 1) both; }
+  @keyframes from-right { from { opacity: 0; transform: translateX(28px); } }
+  @keyframes from-left { from { opacity: 0; transform: translateX(-28px); } }
+}
 .scrim { position: fixed; inset: 0; z-index: 40; background: rgba(4, 6, 10, .45); opacity: 0; transition: opacity .3s var(--ease); }
 .scrim.in { opacity: 1; }
 @media (min-width: 1100px) { .scrim { display: none; } } /* wide screens: the table stays usable beside the panel */
