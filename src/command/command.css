@@ -500,3 +500,9 @@ details[open] .chev { transform: rotate(-135deg); }
   .detail-row.leave .dr-in { opacity: 0; transition: opacity .2s; }
 }
 .cases tbody tr.case-row.is-open, .cases tbody tr.sub-row.is-open { background: #1c2533; box-shadow: inset 3px 0 0 var(--accent); }
+
+/* closing a case folds its report rows away with it */
+@media (prefers-reduced-motion: no-preference) {
+  .cases tbody tr.sub-row td { transition: opacity .25s, transform .25s; }
+  .cases tbody tr.sub-row.leave td { opacity: 0; transform: translateY(-6px); }
+}

@@ -455,7 +455,7 @@ function render() {
   const reportRow = (r, k, list, c) => {
     const tri = effectiveTriage(r);
     const st = repStatus(r);
-    return `<tr class="sub-row${k === list.length - 1 ? " last" : ""}${justExpanded === c.id ? " enter" : ""}${openRows.has(rowKey("report", r.report_id)) ? " is-open" : ""}" style="--i:${k}">
+    return `<tr data-case="${esc(c.id)}" class="sub-row${k === list.length - 1 ? " last" : ""}${justExpanded === c.id ? " enter" : ""}${openRows.has(rowKey("report", r.report_id)) ? " is-open" : ""}" style="--i:${k}">
         <td>${viewBtn("report", r.report_id, "ghost")}</td>
         <td><span class="tree" aria-hidden="true"></span><span class="sev-dot" style="--c:${SEV_COLOR[tri.severity]}"></span>${t("sev")[tri.severity]}</td>
         <td class="mono">${esc(r.emergency_code)}</td>
@@ -490,7 +490,7 @@ function detailRow(kind, c, r) {
   const gps = r.location?.lat != null;
   const panel = (i, title, body) => `<section class="dr-panel" style="--i:${i}"><h4 class="dr-title">${title}</h4>${body}</section>`;
   const cls = `detail-row${justOpened === key ? " enter" : ""}${closing === key ? " leave" : ""}`;
-  return `<tr class="${cls}" data-key="${esc(key)}"><td colspan="9"><div class="dr"><div class="dr-in">
+  return `<tr class="${cls}" data-key="${esc(key)}" data-case="${esc(c.id)}"><td colspan="9"><div class="dr"><div class="dr-in">
     <div class="dr-bar">
       <span class="dr-label">${t("d_status_l")}</span>
       <div class="dw-status" role="group" aria-label="${t("d_set_status")}" style="--s:${STATUS_FLOW.indexOf(st)}"><span class="seg-ink" aria-hidden="true"></span>
@@ -526,21 +526,34 @@ function detailRow(kind, c, r) {
   </div></div></td></tr>`;
 }
 
+// "Ver" on a case unfolds its detail AND lists all its reports; "Cerrar" folds everything back together.
 function toggleRow(kind, id) {
   const key = rowKey(kind, id);
   if (openRows.has(key)) {
-    // fold it away, then drop it
-    if (reduceMotion.matches) { openRows.delete(key); return render(); }
+    const drop = () => {
+      openRows.delete(key);
+      if (kind === "case") {
+        expanded.delete(id);
+        const c = clusters.find((x) => x.id === id);
+        c?.reports.forEach((r) => openRows.delete(rowKey("report", r.report_id)));
+      }
+      if (closing === key) closing = null;
+      render();
+    };
+    if (reduceMotion.matches) return drop();
     closing = key;
     const tr = document.querySelector(`.detail-row[data-key="${CSS.escape(key)}"]`);
-    if (!tr) { openRows.delete(key); closing = null; return render(); }
-    tr.classList.add("leave");
-    setTimeout(() => { openRows.delete(key); if (closing === key) closing = null; render(); }, 320);
+    tr?.classList.add("leave");
+    if (kind === "case") document.querySelectorAll(`#cases-body tr[data-case="${CSS.escape(id)}"]`).forEach((r) => r.classList.add("leave"));
+    setTimeout(drop, 320);
     return;
   }
   openRows.add(key);
   justOpened = key;
-  if (kind === "report") {
+  if (kind === "case") {
+    const c = clusters.find((x) => x.id === id);
+    if (c && c.count > 1 && !expanded.has(id)) { expanded.add(id); justExpanded = id; }
+  } else {
     const c = clusters.find((x) => x.reports.some((r) => r.report_id === id));
     if (c) expanded.add(c.id);
   }
