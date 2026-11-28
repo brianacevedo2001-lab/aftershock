@@ -30,7 +30,9 @@ body.cmd .card { background: linear-gradient(180deg, rgba(22, 28, 38, .82), rgba
 .narrow-main { max-width: 420px; margin: 3rem auto; padding: 0 1rem; }
 #login-form { display: grid; gap: .75rem; padding: 1.5rem; }
 #login-form label { margin: 0; }
-.dash { max-width: 1480px; margin: 0 auto; padding: 1.2rem clamp(16px, 3vw, 36px); display: grid; gap: 1rem; }
+.dash { max-width: 1480px; margin: 0 auto; padding: 1.2rem clamp(16px, 3vw, 36px); display: grid; gap: 1rem; container-type: inline-size; transition: padding-right .45s cubic-bezier(.22, 1, .36, 1); }
+/* wide screens: the side panel sits next to the dashboard instead of covering its right side */
+@media (min-width: 1100px) { body.cmd.aside-open .dash { padding-right: calc(min(500px, 100vw) + 1.2rem); } }
 
 /* entrance: everything rises in, staggered, once the loading screen leaves */
 @media (prefers-reduced-motion: no-preference) {
@@ -82,6 +84,8 @@ body.cmd .card { background: linear-gradient(180deg, rgba(22, 28, 38, .82), rgba
 .map-foot i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
 .map-foot b { color: var(--text); font-weight: 500; }
 .leaflet-container { font: inherit; background: #0b0f15; }
+/* Esri Dark Gray is charcoal: push the base toward black (labels live in their own pane and stay readable) */
+.map-card .leaflet-tile-pane { filter: brightness(.6) contrast(1.2) saturate(.7); }
 .leaflet-control-zoom { border: 1px solid var(--border) !important; border-radius: 10px !important; overflow: hidden; box-shadow: none !important; }
 .leaflet-control-zoom a { background: rgba(16, 21, 29, .85) !important; color: var(--text) !important; border-color: var(--border) !important; }
 .leaflet-control-zoom a:hover { background: #1f2834 !important; }
@@ -281,7 +285,9 @@ th.sort-desc .sort-btn::after { content: "▼"; opacity: 1; font-size: .7em; }
 .dw-status button[aria-pressed="true"] { color: #fff; }
 .seg-ink { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 9px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 4px 14px rgba(90, 120, 255, .4); transform: translateX(calc(var(--s) * 100%)); transition: transform .4s var(--spring); }
 .dw-msg { margin: .35rem 1rem 0; min-height: 1em; font-size: .75rem; color: var(--green); flex: none; }
-.dw-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: .5rem 1rem 1.2rem; display: grid; align-content: start; gap: .6rem; scrollbar-width: thin; }
+/* flex column, cards never shrink: a fixed-height grid squeezed overflow:hidden cards down to their summary */
+.dw-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .5rem 1rem 1.2rem; display: flex; flex-direction: column; gap: .6rem; scrollbar-width: thin; }
+.dw-body > * { flex-shrink: 0; }
 
 /* report card (compact) */
 .rep-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
@@ -289,10 +295,10 @@ th.sort-desc .sort-btn::after { content: "▼"; opacity: 1; font-size: .7em; }
 details.rep-card > summary { list-style: none; cursor: pointer; }
 details.rep-card > summary::-webkit-details-marker { display: none; }
 .rc-code { font-weight: 800; font-size: .9rem; }
-.rc-time { margin-left: auto; color: var(--muted); font-size: .78rem; }
+.rc-time { margin-left: auto; white-space: nowrap; color: var(--muted); font-size: .78rem; }
 .rc-snip { flex-basis: 100%; color: var(--muted); font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity .2s; }
 details[open] .rc-snip { display: none; }
-.chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .3s var(--spring); margin-left: .2rem; }
+.chev { flex: none; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .3s var(--spring); margin-left: .2rem; }
 details[open] .chev { transform: rotate(-135deg); }
 .rc-loc { margin: 0; padding: .45rem .8rem; font-size: .8rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .rc-loc a { color: var(--accent); }
@@ -328,11 +334,12 @@ details[open] .chev { transform: rotate(-135deg); }
   details.rep-card[open] .rc-inner { animation: unfold .35s var(--ease); }
   @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
 }
-@media (prefers-reduced-motion: reduce) { .drawer, .scrim, .seg-ink, .chev, .dw-close { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .drawer, .scrim, .seg-ink, .chev, .dw-close, .dash { transition: none; } }
 @media (max-width: 520px) { .rc-params { grid-template-columns: repeat(2, 1fr); } .dw-status button { font-size: .72rem; } }
 
-@media (max-width: 1200px) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } .kpi.wide { grid-column: 1 / -1; } }
-@media (max-width: 900px) {
+/* sized by the dashboard's own width (it narrows when the side panel opens), not the window */
+@container (max-width: 1150px) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } .kpi.wide { grid-column: 1 / -1; } }
+@container (max-width: 820px) {
   .dash-grid { grid-template-columns: 1fr; }
   .map-card { min-height: 380px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -239,14 +239,21 @@ function countUp() {
 
 // ---------- map: dark basemap (CARTO Dark Matter), glowing markers sized by number of reports ----------
 let map, layer, mapReady = Promise.resolve(), lastPts = [];
+// The dashboard narrows while the side panel is open: keep Leaflet's size in sync.
+new ResizeObserver(() => map?.invalidateSize({ pan: false })).observe($("#map"));
 function initMap() {
   if (map) return;
   map = L.map("map", { zoomControl: false, attributionControl: true }).setView([4.8133, -75.6961], 12); // Pereira
   L.control.zoom({ position: "bottomright" }).addTo(map);
-  const tiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-    subdomains: "abcd", maxZoom: 20,
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
+  // Esri Dark Gray Canvas: dark basemap that needs no API key (CARTO's raster tiles now require one).
+  const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_";
+  const tiles = L.tileLayer(`${esri}Base/MapServer/tile/{z}/{y}/{x}`, {
+    maxZoom: 16, maxNativeZoom: 16,
+    attribution: 'Tiles © <a href="https://www.esri.com">Esri</a> — Esri, HERE, Garmin, © OpenStreetMap contributors',
   }).addTo(map);
+  map.createPane("labels").style.zIndex = 450; // street names above the base, under the markers
+  map.getPane("labels").style.pointerEvents = "none";
+  L.tileLayer(`${esri}Reference/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, maxNativeZoom: 16, pane: "labels" }).addTo(map);
   mapReady = new Promise((r) => tiles.once("load", r));
   layer = L.layerGroup().addTo(map);
 }
@@ -359,6 +366,7 @@ function openDetail(id) {
   renderDetail();
   if (drawer.hidden) {
     drawer.hidden = false; scrim.hidden = false;
+    document.body.classList.add("aside-open");
     requestAnimationFrame(() => requestAnimationFrame(() => { drawer.classList.add("in"); scrim.classList.add("in"); }));
     drawer.focus({ preventScroll: true });
   }
@@ -367,6 +375,7 @@ function closeDetail() {
   if (drawer.hidden) return;
   openId = shownId = null;
   drawer.classList.remove("in"); scrim.classList.remove("in");
+  document.body.classList.remove("aside-open");
   const done = () => { if (!drawer.classList.contains("in")) { drawer.hidden = true; scrim.hidden = true; } };
   reduceMotion.matches ? done() : drawer.addEventListener("transitionend", done, { once: true });
   markOpenRow();
@@ -415,7 +424,7 @@ function reportCard(r, i, total) {
   if (total === 1) return `<article class="rep-card" style="--i:${i}"><header class="rc-head">${head}</header>${body}</article>`;
   // Several reports of the same incident: each one folds, the newest opens first.
   return `<details class="rep-card" style="--i:${i}" data-rid="${esc(r.report_id)}" ${i === 0 ? "open" : ""}>
-      <summary class="rc-head">${head}<span class="rc-snip">“${esc(r.original_text)}”</span><span class="chev" aria-hidden="true"></span></summary>
+      <summary class="rc-head">${head}<span class="chev" aria-hidden="true"></span><span class="rc-snip">“${esc(r.original_text)}”</span></summary>
       <div class="rc-inner">${body}</div></details>`;
 }
 
