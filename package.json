@@ -1,0 +1,13 @@
+{
+  "name": "aftershock",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "firebase": "firebase"
+  },
+  "devDependencies": {
+    "firebase-tools": "^15.37.0"
+  }
+}

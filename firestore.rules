@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// AfterShock security rules
+// - Citizens sign in anonymously and can only create and read their OWN reports.
+// - Responders (email/password accounts listed in /responders/{uid}) can read all reports
+//   and update their triage status. Nobody can delete reports.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isResponder() {
+      return signedIn() && exists(/databases/$(database)/documents/responders/$(request.auth.uid));
+    }
+
+    function validNewReport() {
+      let d = request.resource.data;
+      return d.uid == request.auth.uid
+        && d.report_id is string && d.report_id.size() < 64
+        && d.emergency_code is string && d.emergency_code.size() < 32
+        && d.priority is int && d.priority >= 1 && d.priority <= 4
+        && d.incident is map
+        && d.original_text is string && d.original_text.size() <= 1000
+        && d.processed_by is string;
+    }
+
+    match /reports/{reportId} {
+      allow create: if signedIn() && validNewReport();
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isResponder());
+      // Responders only touch triage fields; the citizen's original data stays immutable.
+      allow update: if isResponder()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'cluster_id', 'cloud_triage', 'assigned_to', 'updated_at']);
+      allow delete: if false;
+    }
+
+    // Responder roster: managed from the Firebase console only.
+    match /responders/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
