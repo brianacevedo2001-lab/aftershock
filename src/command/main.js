@@ -222,75 +222,116 @@ function render() {
     }).join("")
     : `<tr><td colspan="9" class="empty">${clusters.length ? t("none") : t("no_data")}</td></tr>`;
   if (openId) renderDetail();
+  else markOpenRow();
 }
 $("#cases-body").addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) openDetail(b.dataset.open); });
 
-// ---------- detail ----------
-let openId = null;
-function openDetail(id) { openId = id; renderDetail(); if (!$("#detail").open) $("#detail").showModal(); }
-$("#detail").addEventListener("close", () => (openId = null));
+// ---------- detail: side panel (aside) that slides in; the table and map stay usable next to it ----------
+let openId = null, shownId = null, opener = null;
+const drawer = $("#detail"), scrim = $("#scrim");
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+function openDetail(id) {
+  opener = document.activeElement;
+  openId = id;
+  renderDetail();
+  if (drawer.hidden) {
+    drawer.hidden = false; scrim.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => { drawer.classList.add("in"); scrim.classList.add("in"); }));
+    drawer.focus({ preventScroll: true });
+  }
+}
+function closeDetail() {
+  if (drawer.hidden) return;
+  openId = shownId = null;
+  drawer.classList.remove("in"); scrim.classList.remove("in");
+  const done = () => { if (!drawer.classList.contains("in")) { drawer.hidden = true; scrim.hidden = true; } };
+  reduceMotion.matches ? done() : drawer.addEventListener("transitionend", done, { once: true });
+  markOpenRow();
+  opener?.focus?.({ preventScroll: true });
+}
+$("#d-close").addEventListener("click", closeDetail);
+scrim.addEventListener("click", closeDetail);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !drawer.hidden) closeDetail(); });
+function markOpenRow() {
+  $("#cases-body").querySelectorAll("tr").forEach((tr) => tr.classList.toggle("is-open", Boolean(openId) && tr.querySelector(`[data-open="${CSS.escape(openId)}"]`) != null));
+}
+
+function reportCard(r, i, total) {
+  const tri = effectiveTriage(r);
+  const loc = r.location?.lat != null
+    ? `${r.location.lat}, ${r.location.lng} <span class="muted">±${r.location.accuracy_m} m</span> · <a href="https://www.google.com/maps?q=${r.location.lat},${r.location.lng}" target="_blank" rel="noopener">${t("d_open_map")}</a>`
+    : t("d_no_gps");
+  const tag = (txt, cls = "") => `<span class="tag ${cls}">${esc(txt)}</span>`;
+  const conf = typeof tri.confidence === "number" ? `${Math.round(tri.confidence * (tri.confidence <= 1 ? 100 : 1))}%` : "—";
+  const risks = (tri.secondary_risks ?? []).map((k) => tag(t("type")[k] ?? k));
+  const res = (tri.resources_needed ?? []).map((k) => tag(t("res")[k] ?? k, "res"));
+  const steps = instructionsFor(r.incident.protocols, lang);
+  const time = esc(r.timestamp.replace("T", " ").slice(5, 16));
+  const body = `
+      <p class="rc-loc"><span class="pin" aria-hidden="true">📍</span>${loc}</p>
+      <figure class="rc-quote">
+        <figcaption>${t("d_says")}</figcaption>
+        <blockquote>“${esc(r.original_text)}”</blockquote>
+        <p class="rc-who">${esc(r.reporter?.name)} · ${esc(r.reporter?.document)}${r.reporter?.phone ? ` · ${esc(r.reporter.phone)}` : ""}</p>
+      </figure>
+      <dl class="rc-params">
+        <div><dt>${t("d_severity")}</dt><dd><span class="sev-dot" style="--c:${SEV_COLOR[tri.severity]}"></span>${t("sev")[tri.severity]}</dd></div>
+        <div><dt>${t("d_people")}</dt><dd>${tri.people_affected ?? r.guided_form?.people ?? "—"}</dd></div>
+        <div><dt>${t("d_victim")}</dt><dd>${t("victim")[tri.victim_status] ?? "—"}</dd></div>
+        <div><dt>${t("d_incident")}</dt><dd>${t("type")[tri.primary_incident] ?? esc(tri.primary_incident)}</dd></div>
+        <div><dt>${t("d_explosion")}</dt><dd class="${tri.explosion_risk ? "warn-txt" : ""}">${tri.explosion_risk ? t("yes") : t("no")}</dd></div>
+        <div><dt>${t("d_confidence")}</dt><dd>${conf}</dd></div>
+      </dl>
+      ${risks.length || res.length ? `<div class="rc-tags">${res.join("")}${risks.length ? `<span class="rc-tags-sep" aria-hidden="true"></span>${risks.join("")}` : ""}</div>` : ""}
+      ${tri.summary_en ? `<p class="rc-summary"><b>${t("d_summary")}</b> ${esc(tri.summary_en)}</p>` : ""}
+      ${steps.length ? `<p class="rc-sub">${t("d_protocols")}</p><ol class="rc-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+      <p class="rc-id mono">${esc(r.report_id)}</p>`;
+  const head = `<span class="mono rc-code">${esc(r.emergency_code)}</span>
+      <span class="src-tag src-${r.processed_by}">${t("src")[r.processed_by]}</span>${r.cloud_triage ? `<span class="src-tag src-in_cloud">☁</span>` : ""}
+      <span class="rc-time mono">${time}</span>`;
+  if (total === 1) return `<article class="rep-card" style="--i:${i}"><header class="rc-head">${head}</header>${body}</article>`;
+  // Several reports of the same incident: each one folds, the newest opens first.
+  return `<details class="rep-card" style="--i:${i}" data-rid="${esc(r.report_id)}" ${i === 0 ? "open" : ""}>
+      <summary class="rc-head">${head}<span class="rc-snip">“${esc(r.original_text)}”</span><span class="chev" aria-hidden="true"></span></summary>
+      <div class="rc-inner">${body}</div></details>`;
+}
 
 function renderDetail() {
   const c = clusters.find((x) => x.id === openId || x.reports.some((r) => r.report_id === openId));
-  if (!c) return;
+  if (!c) { if (openId) closeDetail(); return; }
   openId = c.id;
+  const fresh = shownId !== c.id; // a different case: animate in; a live update: keep scroll and folds
   const st = statusOf(c);
-  $("#detail-body").innerHTML = `
-    <header class="sev sev-${c.severity} detail-head">
-      <p class="sev-label">${t("sev")[c.severity]} · ${t("type")[effectiveTriage(c.lead).primary_incident]}</p>
-      <p class="code">${esc(c.lead.emergency_code)}</p>
-    </header>
-    <div class="detail-actions">
-      <span>${t("d_set_status")}:</span>
-      ${STATUS_FLOW.map((s) => `<button class="btn small ${s === st ? "primary" : ""}" data-status="${s}" ${s === st ? 'aria-pressed="true"' : ""}>${t("status")[s]}</button>`).join("")}
-      <span id="d-msg" class="muted small" role="status"></span>
-    </div>
-    <h3>${t("d_reports")} (${c.count})</h3>
-    ${c.reports.map((r) => {
-      const tri = effectiveTriage(r);
-      const loc = r.location?.lat != null
-        ? `${r.location.lat}, ${r.location.lng} (±${r.location.accuracy_m} m) · <a href="https://www.google.com/maps?q=${r.location.lat},${r.location.lng}" target="_blank" rel="noopener">${t("d_open_map")}</a>`
-        : t("d_no_gps");
-      const sevKey = tri.severity;
-      const tag = (txt, cls = "") => `<span class="tag ${cls}">${esc(txt)}</span>`;
-      const risks = (tri.secondary_risks ?? []).map((k) => tag(t("type")[k] ?? k)).join("") || "—";
-      const conf = typeof tri.confidence === "number" ? `${Math.round(tri.confidence * (tri.confidence <= 1 ? 100 : 1))}%` : "—";
-      return `<article class="rep-card">
-        <header class="rc-head">
-          <span class="mono rc-code">${esc(r.emergency_code)}</span>
-          <span class="src-tag src-${r.processed_by}">${t("src")[r.processed_by]}</span>${r.cloud_triage ? ` <span class="src-tag src-in_cloud">☁ ${t("d_cloud")}</span>` : ""}
-          <span class="rc-time mono">${esc(r.timestamp.replace("T", " ").slice(0, 16))}</span>
-        </header>
-        <p class="rc-loc">📍 ${loc} <span class="mono muted">· ${esc(r.report_id)}</span></p>
-        <figure class="rc-quote">
-          <figcaption>${t("d_says")}</figcaption>
-          <blockquote>“${esc(r.original_text)}”</blockquote>
-          <p class="rc-who">${esc(r.reporter?.name)} · ${esc(r.reporter?.document)}${r.reporter?.phone ? ` · ${esc(r.reporter.phone)}` : ""}</p>
-        </figure>
-        <section class="rc-ai" aria-label="${t("d_ai")}">
-          <dl class="rc-params">
-            <div><dt>${t("d_severity")}</dt><dd><span class="sev-dot" style="--c:${SEV_COLOR[sevKey]}"></span>${t("sev")[sevKey]}</dd></div>
-            <div><dt>${t("d_incident")}</dt><dd>${t("type")[tri.primary_incident] ?? esc(tri.primary_incident)}</dd></div>
-            <div><dt>${t("d_people")}</dt><dd>${tri.people_affected ?? r.guided_form?.people ?? "—"}</dd></div>
-            <div><dt>${t("d_victim")}</dt><dd>${t("victim")[tri.victim_status] ?? "—"}</dd></div>
-            <div><dt>${t("d_explosion")}</dt><dd class="${tri.explosion_risk ? "warn-txt" : ""}">${tri.explosion_risk ? t("yes") : t("no")}</dd></div>
-            <div><dt>${t("d_confidence")}</dt><dd>${conf}</dd></div>
-            <div class="wide"><dt>${t("d_risks")}</dt><dd class="tags">${risks}</dd></div>
-            <div class="wide"><dt>${t("d_resources")}</dt><dd class="tags">${(tri.resources_needed ?? []).map((k) => tag(t("res")[k] ?? k, "res")).join("") || "—"}</dd></div>
-          </dl>
-          ${tri.summary_en ? `<p class="rc-summary"><b>${t("d_summary")}:</b> ${esc(tri.summary_en)}</p>` : ""}
-          <div class="rc-steps-wrap">
-            <p class="rc-sub">${t("d_protocols")}</p>
-            <ol class="rc-steps">${instructionsFor(r.incident.protocols, lang).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
-          </div>
-        </section>
-      </article>`;
-    }).join("")}
-    <form method="dialog"><button class="btn big">${t("d_close")}</button></form>`;
-  $("#detail-body").querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => setStatus(c, b.dataset.status)));
+  const tri = effectiveTriage(c.lead);
+  $("#dw-head").className = `dw-head sev-${c.severity}`;
+  $("#d-kicker").textContent = `${t("sev")[c.severity]} · ${t("type")[tri.primary_incident]} · ${c.count} ${t("noun_reports")[c.count === 1 ? 0 : 1]}`;
+  $("#d-title").textContent = c.lead.emergency_code;
+  $("#d-close").setAttribute("aria-label", t("d_close"));
+  $("#d-status").setAttribute("aria-label", t("d_set_status"));
+  $("#d-status").style.setProperty("--s", STATUS_FLOW.indexOf(st));
+  $("#d-status").innerHTML = `<span class="seg-ink" aria-hidden="true"></span>` + STATUS_FLOW.map((s) =>
+    `<button type="button" data-status="${s}" aria-pressed="${s === st}">${t("status")[s]}</button>`).join("");
+  const body = $("#detail-body");
+  const keepOpen = new Set([...body.querySelectorAll("details[open]")].map((d) => d.dataset.rid));
+  const scroll = body.scrollTop;
+  const reports = [...c.reports].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  body.innerHTML = reports.map((r, i) => reportCard(r, i, reports.length)).join("");
+  if (fresh) {
+    $("#d-msg").textContent = "";
+    body.scrollTop = 0;
+    drawer.classList.remove("swap"); void drawer.offsetWidth; drawer.classList.add("swap");
+  } else {
+    body.querySelectorAll("details").forEach((d) => (d.open = keepOpen.has(d.dataset.rid)));
+    body.scrollTop = scroll;
+  }
+  shownId = c.id;
+  $("#d-status").querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", () => setStatus(c, b.dataset.status)));
+  markOpenRow();
 }
 
 async function setStatus(c, status) {
+  $("#d-status").style.setProperty("--s", STATUS_FLOW.indexOf(status));
   // Responders may only touch triage fields (see firestore.rules); every report in the case moves together.
   const batch = writeBatch(db);
   for (const r of c.reports) {

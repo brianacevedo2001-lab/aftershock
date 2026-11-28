@@ -46,3 +46,6 @@ test-results/
 
 # App Check debug token (secret, local only)
 .appcheck-debug-token
+
+# local responder credentials for Playwright checks of the command center (never commit)
+.e2e-responder.json
