@@ -20,9 +20,22 @@
 
 ## 🚨 The problem
 
-When an earthquake hits, **the mobile network collapses exactly when people need help most**. Citizens don't
-know what to do in the first minutes, and rescuers don't know where people are trapped. Pereira and the Eje
-Cafetero, in Colombia, lived it in the 1999 earthquake.
+On **August 10, 2026**, an earthquake left **304 people dead** in Colombia. **Pereira** was among the
+hardest-hit cities: **98 dead, 259 injured, 132 missing** and about **120,000 people affected**, with 32,200
+damaged homes and hospitals at 98% occupancy ([UNGRD figures via Citytv](https://citytv.eltiempo.com/noticias/nacional/terremoto-en-colombia-deja-304-muertos-y-mantiene-pereira-entre-las-zonas-mas-afectadas_94404)).
+
+In the first minutes after a quake like this, people don't know what to do. A neighbor is trapped, it smells
+of gas, and the phone shows no signal or the lines are jammed. Calls don't go through, and rescuers don't know
+where people are trapped or which emergency to attend first. Emergency guides are long, and nobody can read
+them under shock.
+
+## 💡 The solution
+
+AfterShock turns those first minutes into action. You **say or type what is happening** — or tap a big
+button — and AI **on the phone** turns it into an emergency report: how serious it is, what the risks are and
+what help is needed. It immediately **reads the safety steps aloud**, even without internet or data. The report
+waits on the phone and **reaches rescuers the moment signal returns**, already prioritized and on a live map.
+You just say what you see; AfterShock makes sure help knows.
 
 ## 📱 See it work — airplane mode, start to finish
 
