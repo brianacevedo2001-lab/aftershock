@@ -95,7 +95,9 @@ private enum class Screen { ONBOARDING, REPORT, ANALYZING, QUESTION, RESULT, HIS
 @Composable
 private fun AfterShockApp() {
     val ctx = LocalContext.current
-    val s = remember { S.forDevice() }
+    // Language: ES/EN button in the top bar (remembered); the device language is only the first default.
+    val prefs = remember { ctx.getSharedPreferences("aftershock", android.content.Context.MODE_PRIVATE) }
+    var s by remember { mutableStateOf(S(prefs.getString("lang", null)?.let { it == "es" } ?: S.forDevice().es)) }
     val queue = ctx.app.queue
     val reports by queue.reports.collectAsState()
     val online by queue.online.collectAsState()
@@ -140,7 +142,14 @@ private fun AfterShockApp() {
 
     Scaffold(
         containerColor = Bg,
-        topBar = { TopBar(s, online, reports.count { it.syncStatus != "sent" }) },
+        topBar = {
+            TopBar(s, online, reports.count { it.syncStatus != "sent" }) {
+                speaker.stop()
+                s = S(!s.es)
+                prefs.edit().putString("lang", if (s.es) "es" else "en").apply()
+                Dictation(ctx).prepareOffline(s.es)   // offline speech pack for the new language (downloads while there is signal)
+            }
+        },
         bottomBar = {
             if (screen != Screen.ONBOARDING || profile != null) BottomTabs(s, screen) { target ->
                 speaker.stop()
@@ -177,7 +186,7 @@ private fun vibrate(ctx: android.content.Context, pattern: LongArray) {
 
 // ---------- chrome ----------
 @Composable
-private fun TopBar(s: S, online: Boolean, pending: Int) {
+private fun TopBar(s: S, online: Boolean, pending: Int, toggleLang: () -> Unit) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.MonitorHeart, null, tint = Red, modifier = Modifier.size(26.dp))
         Spacer(Modifier.width(8.dp))
@@ -185,6 +194,12 @@ private fun TopBar(s: S, online: Boolean, pending: Int) {
         Spacer(Modifier.weight(1f))
         if (pending > 0) { Chip(s.pending(pending), Yellow, Icons.Rounded.Schedule); Spacer(Modifier.width(6.dp)) }
         Chip(if (online) s.online else s.offline, if (online) Green else Yellow, null, dot = true)
+        Spacer(Modifier.width(6.dp))
+        // ES/EN: shows the language you switch TO, like the web app
+        Box(
+            Modifier.clip(RoundedCornerShape(12.dp)).background(Card2).border(1.dp, Line, RoundedCornerShape(12.dp))
+                .clickable(onClick = toggleLang).padding(horizontal = 11.dp, vertical = 6.dp),
+        ) { Text(if (s.es) "EN" else "ES", color = Txt, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }
     }
 }
 
@@ -490,7 +505,7 @@ private fun Question(s: S, q: String, answer: (String?) -> Unit) {
 @Composable
 private fun ResultScreen(s: S, r: Report, speaker: Speaker, again: () -> Unit) {
     val sev = r.incident.severity
-    val steps = remember(r.reportId) { instructionsFor(r.incident.protocols, s.es) }
+    val steps = remember(r.reportId, s.es) { instructionsFor(r.incident.protocols, s.es) }
     var speaking by remember { mutableStateOf(false) }
     var line by remember { mutableIntStateOf(-1) }
     fun read() {
