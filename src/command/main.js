@@ -541,7 +541,7 @@ function toggleRow(kind, id) {
       openRows.delete(key);
       if (kind === "case") {
         expanded.delete(id);
-        const c = clusters.find((x) => x.id === id);
+        const c = caseById(id);
         c?.reports.forEach((r) => openRows.delete(rowKey("report", r.report_id)));
       }
       if (closing === key) closing = null;
@@ -559,7 +559,7 @@ function toggleRow(kind, id) {
   openRows.add(key);
   justOpened = key;
   if (kind === "case") {
-    const c = clusters.find((x) => x.id === id);
+    const c = caseById(id);
     if (c && c.count > 1 && !expanded.has(id)) { expanded.add(id); justExpanded = id; }
   } else {
     const c = clusters.find((x) => x.reports.some((r) => r.report_id === id));
@@ -583,7 +583,7 @@ function onCasesClick(e) {
   }
   const mv = e.target.closest("[data-move]");
   if (mv) {
-    const c = clusters.find((x) => x.id === mv.dataset.move);
+    const c = caseById(mv.dataset.move);
     const k = STATUS_FLOW.indexOf(statusOf(c)) + Number(mv.dataset.dir);
     if (c && k >= 0 && k < STATUS_FLOW.length) setStatus(c.reports, STATUS_FLOW[k]);
     return;
@@ -671,7 +671,7 @@ function reachedAt(c, stage) {
 // Time in the CURRENT stage starts when the last report needed for it arrived there.
 function stageSince(c) {
   const st = statusOf(c);
-  if (st === "new") return firstReportAt(c);
+  if (st === "new") return Math.max(...c.reports.map((r) => Date.parse(r.timestamp)));   // since the latest report
   const times = c.reports.filter((r) => repStatus(r) === st).map((r) => ms(r.stage_times?.[st]) || ms(r.updated_at)).filter(Number.isFinite);
   return times.length ? Math.max(...times) : firstReportAt(c);
 }
@@ -717,9 +717,20 @@ function agoLabel(iso) {
 setInterval(() => document.querySelectorAll("[data-ago]").forEach((el) => (el.textContent = agoLabel(el.dataset.ago))), 30_000);
 const lastCol = new Map(); // case id → column it was drawn in
 const STATUS_COLOR = { new: "#f43f5e", acknowledged: "#f59e0b", dispatched: "#38bdf8", resolved: "#10b981" };
-function renderBoard(list) {
+// Board: one card per report (a new request always shows up as its own card in "New");
+// the table, map and KPIs keep grouping duplicates of the same incident.
+let boardCases = new Map();
+const SEV_PRI = { RED: 1, ORANGE: 2, YELLOW: 3, GREEN: 4 };
+const caseById = (id) => (view === "board" ? boardCases.get(id) : null) ?? clusters.find((x) => x.id === id);   // a grouped case id = its first report id
+function renderBoard(grouped) {
   const board = $("#board");
   if (board.hidden) return;
+  const list = grouped.flatMap((g) => g.reports.map((r) => {
+    const sev = effectiveTriage(r).severity;
+    return { id: r.report_id, reports: [r], lead: r, count: 1, severity: sev, priority: SEV_PRI[sev] ?? 2, latest: r.timestamp,
+      center: r.location?.lat != null ? { lat: r.location.lat, lng: r.location.lng } : null };
+  }));
+  boardCases = new Map(list.map((c) => [c.id, c]));
   // FLIP: remember where each card was so moves between columns glide instead of jumping
   const before = new Map([...board.querySelectorAll(".bcard")].map((el) => [el.dataset.case, el.getBoundingClientRect()]));
   const now = Date.now();
@@ -874,7 +885,7 @@ $("#board").addEventListener("drop", (e) => {
     if (r && repStatus(r) !== col.dataset.col) setStatus([r], col.dataset.col);
     return;
   }
-  const c = clusters.find((x) => x.id === dragId);
+  const c = caseById(dragId);
   if (c && statusOf(c) !== col.dataset.col) setStatus(c.reports, col.dataset.col);
 });
 $("#board").addEventListener("keydown", (e) => {
