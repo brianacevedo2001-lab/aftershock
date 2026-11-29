@@ -42,6 +42,7 @@ class App : Application() {
             setProtocolOverrides(getString("protocols_v1"))
             fetchAndActivate().addOnCompleteListener { setProtocolOverrides(getString("protocols_v1")) }
         }
+        OfflineSpeech.prewarm(this)   // unpack the bundled offline speech models in the background
         // Once, while there is signal: ask Android to download the offline speech pack for dictation.
         val prefs = getSharedPreferences("aftershock", MODE_PRIVATE)
         if (!prefs.getBoolean("voicePrepared", false) && TriageEngine.isOnline(this)) {

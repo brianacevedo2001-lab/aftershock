@@ -55,3 +55,10 @@ android/app/src/main/res/values/appcheck_debug.xml
 
 # internal video script (local)
 GUION_VIDEO.md
+
+# demo video projects (large media)
+video/
+
+# Vosk offline speech models (downloaded by tools/get-vosk-models.sh, ~80 MB)
+android/app/src/main/assets/model-en/
+android/app/src/main/assets/model-es/

@@ -199,13 +199,14 @@ cd android
 # 2. App Check debug token (local, never commit it): android/app/src/main/res/values/appcheck_debug.xml
 #    <resources><string name="firebase_app_check_debug_token">YOUR-UUID</string></resources>
 #    and register it: npx firebase appcheck:debugtokens:create YOUR-UUID --app <android-app-id>
+bash ../tools/get-vosk-models.sh   # once: offline speech models (Vosk, English + Spanish)
 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Gemini Nano runs on AICore-compatible phones (e.g. recent Pixel and Galaxy flagships); every other phone
-uses the cloud or local tiers. For offline dictation, the app asks Android to download the offline speech
-pack the first time it opens with signal.
+uses the cloud or local tiers. Dictation works offline on any phone: with signal it uses the system recognizer; without signal (or without
+the system's offline language pack) it uses **Vosk** models bundled in the app (English and Spanish).
 
 </details>
 
